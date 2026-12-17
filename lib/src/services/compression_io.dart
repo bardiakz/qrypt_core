@@ -220,9 +220,34 @@ class Compression {
           extraSearchPaths: extraSearchPaths,
         );
 
-    Lz4Codec.libraryPath = path.join(resolvedBasePath, expectedLibs[0]);
-    BrotliCodec.libraryPath = path.join(resolvedBasePath, expectedLibs[1]);
-    ZstdCodec.libraryPath = path.join(resolvedBasePath, expectedLibs[2]);
+    final lz4Path = path.join(resolvedBasePath, expectedLibs[0]);
+    final brotliPath = path.join(resolvedBasePath, expectedLibs[1]);
+    final zstdPath = path.join(resolvedBasePath, expectedLibs[2]);
+
+    final missingLibs = <String>[
+      if (!File(lz4Path).existsSync()) expectedLibs[0],
+      if (!File(brotliPath).existsSync()) expectedLibs[1],
+      if (!File(zstdPath).existsSync()) expectedLibs[2],
+    ];
+    if (missingLibs.isNotEmpty) {
+      qryptLog(
+        'Warning: Native compression library missing (${missingLibs.join(', ')}) '
+        'in "$resolvedBasePath". LZ4/Brotli/Zstd will fail at runtime unless '
+        'configured via QryptCore.initialize(nativeCompressionBasePath: ...).',
+      );
+    }
+
+    void trySetLibraryPath(String name, void Function() setter) {
+      try {
+        setter();
+      } on StateError catch (e) {
+        qryptLog('Warning: Could not update $name library path: $e');
+      }
+    }
+
+    trySetLibraryPath('LZ4', () => Lz4Codec.libraryPath = lz4Path);
+    trySetLibraryPath('Brotli', () => BrotliCodec.libraryPath = brotliPath);
+    trySetLibraryPath('Zstd', () => ZstdCodec.libraryPath = zstdPath);
   }
 }
 

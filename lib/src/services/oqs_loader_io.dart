@@ -40,7 +40,11 @@ class OqsLoader {
       try {
         LibOQS.init();
       } catch (e) {
-        qryptLog('Warning: LibOQS.init() failed: $e');
+        qryptLog(
+          'Warning: LibOQS.init() failed: $e. ML-KEM and ML-DSA will fail at '
+          'runtime unless liboqs is configured via '
+          'QryptCore.initialize(libOqsLibraryPath: ...).',
+        );
       }
       return;
     }
@@ -152,7 +156,11 @@ class OqsLoader {
     try {
       LibOQS.init();
     } catch (e) {
-      qryptLog('Warning: LibOQS.init() failed: $e');
+      qryptLog(
+        'Warning: LibOQS.init() failed: $e. ML-KEM and ML-DSA will fail at '
+        'runtime unless liboqs is configured via '
+        'QryptCore.initialize(libOqsLibraryPath: ...).',
+      );
     }
   }
 }

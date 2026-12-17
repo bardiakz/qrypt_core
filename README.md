@@ -49,15 +49,43 @@ Future<void> main() async {
 }
 ```
 
-## Native Library Configuration
+## Native Library Setup (Optional Features)
 
-`qrypt_core` does not bundle native shared libraries inside pub assets. On desktop platforms, pass explicit paths when initializing if using native `es_compression` codecs (`LZ4`/`Brotli`/`Zstd`) or `liboqs` (`ML-KEM`/`ML-DSA`):
+`qrypt_core` does **not** bundle compiled native binaries in the pub package.
+
+- **Works out-of-the-box with zero native binaries:** `AES-GCM` / `AES-CBC` / `AES-CTR`, `RSA-OAEP-256` / `RSASSA-PSS-SHA256`, `GZip` compression, all obfuscation codecs & `V2MapGenerator`, and `TagManager`.
+- **Requires native shared libraries you provide:**
+  - **Native Compression (`LZ4`, `Brotli`, `Zstd`)** via [`es_compression`](https://pub.dev/packages/es_compression)
+  - **Post-Quantum (`ML-KEM`, `ML-DSA`)** via [`oqs`](https://pub.dev/packages/oqs) ([`liboqs`](https://github.com/open-quantum-safe/liboqs))
+
+### 1. Download or Build the Native Binaries
+
+The recommended way to obtain prebuilt binaries is from the companion release repositories (or by building from upstream sources):
+
+- **Compression (`LZ4`, `Brotli`, `Zstd`):** Download from [`bardiakz/compression-binaries`](https://github.com/bardiakz/compression-binaries/releases)
+- **Post-Quantum (`liboqs`):** Download per-platform archives or the combined `liboqs-<version>-all-platforms.tar.gz` archive (and verify with `SHA256SUMS.txt`) from [`bardiakz/liboqs-binaries`](https://github.com/bardiakz/liboqs-binaries/releases)
+
+Expected desktop shared library filenames:
+
+| Feature | Linux (`x86_64` / `aarch64`) | macOS (`arm64` / `x86_64`) | Windows (`x86_64`) |
+|---|---|---|---|
+| **Compression** | `eslz4-linux64.so`, `esbrotli-linux64.so`, `eszstd-linux64.so` | `eslz4-mac64.dylib`, `esbrotli-mac64.dylib`, `eszstd-mac64.dylib` | `eslz4-win64.dll`, `esbrotli-win64.dll`, `eszstd-win64.dll` |
+| **`liboqs` (PQC)** | `liboqs.so` | `liboqs.dylib` | `oqs.dll` |
+
+*(For **Android / iOS**, copy `liboqs` and mobile compression libraries into `android/app/src/main/jniLibs/<abi>/` or Xcode's embedded frameworks; Flutter/native mobile apps cannot load directly from an arbitrary extracted folder.)*
+
+### 2. Configure Paths at Startup
+
+On desktop/CLI targets, either place the shared libraries in `<executable_dir>/lib/` (auto-discovered) or pass explicit paths to `QryptCore.initialize(...)`:
 
 ```dart
 QryptCore.initialize(
   configureNativeCompression: true,
-  nativeCompressionBasePath: '/path/to/compression/libs',
+  nativeCompressionBasePath: '/path/to/compression/libs', // or nativeCompressionSearchPaths: [...]
   initializeLibOqs: true,
-  libOqsLibraryPath: '/path/to/liboqs.so',
+  libOqsLibraryPath: '/path/to/liboqs.so', // or libOqsReleaseArchiveRoot: '/path/to/liboqs-0.16.0'
 );
 ```
+
+- **Missing binaries behavior:** `Compression.setNativeLibPaths` and `OqsLoader.initialize` log a warning via `qryptLog(...)` (visible in debug builds or when `logSink` is set) if libraries are missing/fail to load, and calling `LZ4` / `Brotli` / `Zstd` / `ML-KEM` / `ML-DSA` at runtime will throw a dynamic library load error.
+- **Web:** Native `liboqs` and desktop `es_compression` codecs are unavailable and safely stubbed (`GZip`, AES, RSA, and obfuscation remain available).

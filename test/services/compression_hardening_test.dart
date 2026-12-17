@@ -396,6 +396,34 @@ void main() {
           expect(resolved, armAssetsDir);
         },
       );
+
+      test(
+        'logs a warning via qryptLogSink when native libraries are missing',
+        () {
+          final emptyDir = Directory.systemTemp.createTempSync(
+            'qrypt_missing_native_',
+          );
+          final previousSink = qryptLogSink;
+          final logs = <String>[];
+          addTearDown(() {
+            qryptLogSink = previousSink;
+            initializeCoreForTests(configureNativeCompression: true);
+            emptyDir.deleteSync(recursive: true);
+          });
+
+          qryptLogSink = logs.add;
+          Compression.setNativeLibPaths(basePath: emptyDir.path);
+
+          expect(
+            logs.any(
+              (msg) =>
+                  msg.contains('Native compression library missing') &&
+                  msg.contains('QryptCore.initialize'),
+            ),
+            isTrue,
+          );
+        },
+      );
     });
   });
 }

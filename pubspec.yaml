@@ -1,6 +1,6 @@
 name: qrypt_core
 description: Pure-Dart, stateless cryptographic pipeline, post-quantum KEM/DSA, compression, and text obfuscation engine for Qrypt.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/bardiakz/qrypt_core
 homepage: https://github.com/bardiakz/qrypt_core
 topics:

@@ -1,3 +1,9 @@
+## 0.1.1
+
+- Added native binary download/setup documentation (`bardiakz/compression-binaries` and `bardiakz/liboqs-binaries`) and expected desktop/mobile setup instructions to `README.md`.
+- Added diagnostic `qryptLog` warnings when native `es_compression` libraries (`LZ4`/`Brotli`/`Zstd`) or `liboqs` are missing/fail to initialize.
+- Guarded repeated `Compression.setNativeLibPaths(...)` calls against `es_compression`'s single-init `StateError`.
+
 ## 0.1.0
 
 - Initial release of Qrypt's pure-Dart, stateless cryptographic engine:

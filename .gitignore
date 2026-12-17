@@ -1,5 +1,6 @@
 .dart_tool/
 .packages
+.idea/
 build/
 pubspec.lock
 doc/api/

@@ -26,13 +26,16 @@ class SignatureStage {
         return qrypt;
       case SignMethod.rsaPss:
         final rsa = RsaCryptoService();
-        final rawPrivateKey = (qrypt.rsaSignKeyPair != null &&
-                qrypt.rsaSignKeyPair!.privateKey.isNotEmpty
-            ? qrypt.rsaSignKeyPair!.privateKey
-            : qrypt.rsaKeyPair.privateKey)
-            .trim();
-        final normalizedPrivateKey =
-            rawPrivateKey.replaceAll(RegExp(r'\r\n|\r|\n'), '\n');
+        final rawPrivateKey =
+            (qrypt.rsaSignKeyPair != null &&
+                        qrypt.rsaSignKeyPair!.privateKey.isNotEmpty
+                    ? qrypt.rsaSignKeyPair!.privateKey
+                    : qrypt.rsaKeyPair.privateKey)
+                .trim();
+        final normalizedPrivateKey = rawPrivateKey.replaceAll(
+          RegExp(r'\r\n|\r|\n'),
+          '\n',
+        );
 
         if (normalizedPrivateKey.isEmpty ||
             normalizedPrivateKey == 'n' ||
@@ -131,13 +134,14 @@ class SignatureStage {
         final rsa = RsaCryptoService();
 
         try {
-          final rawKey = (qrypt.rsaVerifyPublicKey != null &&
+          final rawKey =
+              (qrypt.rsaVerifyPublicKey != null &&
                   qrypt.rsaVerifyPublicKey!.isNotEmpty)
               ? qrypt.rsaVerifyPublicKey
               : (qrypt.rsaSenderPublicKey.isNotEmpty &&
-                      qrypt.rsaSenderPublicKey != 'noPublicKey')
-                  ? qrypt.rsaSenderPublicKey
-                  : null;
+                    qrypt.rsaSenderPublicKey != 'noPublicKey')
+              ? qrypt.rsaSenderPublicKey
+              : null;
 
           if (rawKey == null || rawKey.isEmpty) {
             throw const FormatException(
@@ -145,8 +149,10 @@ class SignatureStage {
             );
           }
 
-          final normalizedPublicKey =
-              rawKey.trim().replaceAll(RegExp(r'\r\n|\r|\n'), '\n');
+          final normalizedPublicKey = rawKey.trim().replaceAll(
+            RegExp(r'\r\n|\r|\n'),
+            '\n',
+          );
 
           if (!normalizedPublicKey.contains('BEGIN PUBLIC KEY')) {
             throw const FormatException(
@@ -157,7 +163,8 @@ class SignatureStage {
           final packageJson = decodeSignedPackageJson(
             qrypt,
             hexErrorLogPrefix: 'Hex parsing or UTF8 decode error in RSA verify',
-            base64Utf8ErrorLogPrefix: 'UTF8 decode error in RSA verify (base64)',
+            base64Utf8ErrorLogPrefix:
+                'UTF8 decode error in RSA verify (base64)',
             otherErrorLogPrefix: 'Base64 or UTF8 decode error in RSA verify',
           );
 
@@ -216,7 +223,9 @@ class SignatureStage {
 
           final verifyPubKey = qrypt.dsaVerifyPublicKey!;
           final detectedVerifyAlgorithm =
-              MlDsaCryptoService.algorithmFromPublicKeyLength(verifyPubKey.length);
+              MlDsaCryptoService.algorithmFromPublicKeyLength(
+                verifyPubKey.length,
+              );
           if (detectedVerifyAlgorithm == null) {
             throw FormatException(
               'Invalid ML-DSA public key length (${verifyPubKey.length} bytes). '
@@ -233,8 +242,9 @@ class SignatureStage {
           );
 
           final Map<String, dynamic> signedPackage = jsonDecode(packageJson);
-          final Uint8List originalMessage =
-              base64Decode(signedPackage['message']);
+          final Uint8List originalMessage = base64Decode(
+            signedPackage['message'],
+          );
           final Uint8List signature = base64Decode(signedPackage['signature']);
 
           final bool isValid = dsa.verifySignature(

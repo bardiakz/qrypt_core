@@ -72,9 +72,11 @@ class KemCryptoService {
   /// Validates that a KEM key pair works by testing encapsulation/decapsulation.
   /// Automatically detects or adapts to ML-KEM-512, ML-KEM-768, or ML-KEM-1024.
   Future<bool> validateKeyPair(KEMKeyPair keyPair, {String? algorithm}) async {
-    final targetAlgorithm = algorithm ??
-        MLKemKeySizeExtension.fromPublicKeyLength(keyPair.publicKey.length)
-            ?.displayName ??
+    final targetAlgorithm =
+        algorithm ??
+        MLKemKeySizeExtension.fromPublicKeyLength(
+          keyPair.publicKey.length,
+        )?.displayName ??
         _algorithm;
 
     KEM? kemInstance;
@@ -111,8 +113,9 @@ class KemCryptoService {
   /// Auto-detects the matching ML-KEM algorithm from public key length (800, 1184, 1568 bytes).
   dynamic encapsulateWithPublicKey(Uint8List publicKey) {
     final targetAlgorithm =
-        MLKemKeySizeExtension.fromPublicKeyLength(publicKey.length)
-            ?.displayName ??
+        MLKemKeySizeExtension.fromPublicKeyLength(
+          publicKey.length,
+        )?.displayName ??
         _algorithm;
 
     KEM? kemInstance;
@@ -149,10 +152,12 @@ class KemCryptoService {
     Uint8List secretKey,
   ) {
     final targetAlgorithm =
-        MLKemKeySizeExtension.fromSecretKeyLength(secretKey.length)
-            ?.displayName ??
-        MLKemKeySizeExtension.fromCiphertextLength(ciphertext.length)
-            ?.displayName ??
+        MLKemKeySizeExtension.fromSecretKeyLength(
+          secretKey.length,
+        )?.displayName ??
+        MLKemKeySizeExtension.fromCiphertextLength(
+          ciphertext.length,
+        )?.displayName ??
         _algorithm;
 
     KEM? kemInstance;

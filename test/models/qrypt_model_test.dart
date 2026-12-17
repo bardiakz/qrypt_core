@@ -4,22 +4,25 @@ import 'package:qrypt_core/qrypt_core.dart';
 
 void main() {
   group('Qrypt model safety & modern standards', () {
-    test('autoDecrypt initializes safe defaults without LateInitializationError', () {
-      final q = Qrypt.autoDecrypt(text: 'samplePayload');
+    test(
+      'autoDecrypt initializes safe defaults without LateInitializationError',
+      () {
+        final q = Qrypt.autoDecrypt(text: 'samplePayload');
 
-      // Accessing methods/fields should never throw LateInitializationError
-      expect(q.encryption, equals(EncryptionMethod.none));
-      expect(q.obfuscation, equals(ObfuscationMethod.none));
-      expect(q.compression, equals(CompressionMethod.none));
-      expect(q.sign, equals(SignMethod.none));
-      expect(q.getEncryptionMethod(), equals(EncryptionMethod.none));
-      expect(q.getObfuscationMethod(), equals(ObfuscationMethod.none));
-      expect(q.getCompressionMethod(), equals(CompressionMethod.none));
-      expect(q.getSignMethod(), equals(SignMethod.none));
-      expect(q.useTag, isTrue);
-      expect(q.compressedText, isEmpty);
-      expect(q.deCompressedText, isEmpty);
-    });
+        // Accessing methods/fields should never throw LateInitializationError
+        expect(q.encryption, equals(EncryptionMethod.none));
+        expect(q.obfuscation, equals(ObfuscationMethod.none));
+        expect(q.compression, equals(CompressionMethod.none));
+        expect(q.sign, equals(SignMethod.none));
+        expect(q.getEncryptionMethod(), equals(EncryptionMethod.none));
+        expect(q.getObfuscationMethod(), equals(ObfuscationMethod.none));
+        expect(q.getCompressionMethod(), equals(CompressionMethod.none));
+        expect(q.getSignMethod(), equals(SignMethod.none));
+        expect(q.useTag, isTrue);
+        expect(q.compressedText, isEmpty);
+        expect(q.deCompressedText, isEmpty);
+      },
+    );
 
     test('RSAKeyPair.empty is reusable and has valid empty structure', () {
       final empty1 = RSAKeyPair.empty;
@@ -35,21 +38,24 @@ void main() {
       expect(q.rsaKeyPair.publicKey, isEmpty);
     });
 
-    test('dsaVerifyPublicKey and deprecated dsaVerifyPublicKEy alias are synchronized', () {
-      final q = Qrypt.autoDecrypt(text: 'test');
-      final dummyBytes = Uint8List.fromList([1, 2, 3, 4]);
+    test(
+      'dsaVerifyPublicKey and deprecated dsaVerifyPublicKEy alias are synchronized',
+      () {
+        final q = Qrypt.autoDecrypt(text: 'test');
+        final dummyBytes = Uint8List.fromList([1, 2, 3, 4]);
 
-      // Setting via new field updates deprecated alias
-      q.dsaVerifyPublicKey = dummyBytes;
-      // ignore: deprecated_member_use_from_same_package
-      expect(q.dsaVerifyPublicKEy, equals(dummyBytes));
+        // Setting via new field updates deprecated alias
+        q.dsaVerifyPublicKey = dummyBytes;
+        // ignore: deprecated_member_use_from_same_package
+        expect(q.dsaVerifyPublicKEy, equals(dummyBytes));
 
-      // Setting via deprecated alias updates new field
-      final updatedBytes = Uint8List.fromList([5, 6, 7]);
-      // ignore: deprecated_member_use_from_same_package
-      q.dsaVerifyPublicKEy = updatedBytes;
-      expect(q.dsaVerifyPublicKey, equals(updatedBytes));
-    });
+        // Setting via deprecated alias updates new field
+        final updatedBytes = Uint8List.fromList([5, 6, 7]);
+        // ignore: deprecated_member_use_from_same_package
+        q.dsaVerifyPublicKEy = updatedBytes;
+        expect(q.dsaVerifyPublicKey, equals(updatedBytes));
+      },
+    );
 
     test('toString returns readable debug string with method names and tag', () {
       final q = Qrypt(
@@ -63,7 +69,9 @@ void main() {
 
       expect(
         q.toString(),
-        equals('Qrypt(enc: aesGcm, comp: gZip, sign: rsaPss, obf: b64, tag: abc123)'),
+        equals(
+          'Qrypt(enc: aesGcm, comp: gZip, sign: rsaPss, obf: b64, tag: abc123)',
+        ),
       );
     });
 

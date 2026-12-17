@@ -34,7 +34,8 @@ class AESKey {
         if (decoded.length == 16) return 16;
       } catch (_) {}
     }
-    if (trimmed.length == 48 && RegExp(r'^[0-9a-fA-F]{48}$').hasMatch(trimmed)) {
+    if (trimmed.length == 48 &&
+        RegExp(r'^[0-9a-fA-F]{48}$').hasMatch(trimmed)) {
       return 24;
     }
     if (trimmed.length == 44) {
@@ -43,7 +44,8 @@ class AESKey {
         if (decoded.length == 32) return 32;
       } catch (_) {}
     }
-    if (trimmed.length == 64 && RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(trimmed)) {
+    if (trimmed.length == 64 &&
+        RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(trimmed)) {
       return 32;
     }
     return utf8.encode(trimmed).length;

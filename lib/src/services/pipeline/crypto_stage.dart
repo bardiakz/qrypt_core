@@ -29,9 +29,8 @@ import 'pipeline_prompt_delegate.dart';
 class CryptoStage {
   final AesKeyResolver? _aesKeyResolver;
 
-  const CryptoStage({
-    AesKeyResolver? aesKeyResolver,
-  }) : _aesKeyResolver = aesKeyResolver;
+  const CryptoStage({AesKeyResolver? aesKeyResolver})
+    : _aesKeyResolver = aesKeyResolver;
 
   Future<Qrypt> encryptPayload(Qrypt qrypt) async {
     final encMethod = qrypt.getEncryptionMethod();
@@ -196,8 +195,9 @@ class CryptoStage {
         final kem = KemCryptoService();
         final Uint8List recipientPublicKeyBytes;
         try {
-          recipientPublicKeyBytes =
-              base64.decode(qrypt.kemReceiverPublicKey.trim());
+          recipientPublicKeyBytes = base64.decode(
+            qrypt.kemReceiverPublicKey.trim(),
+          );
         } catch (e) {
           throw FormatException(
             'Invalid Base64 format for ML-KEM public key: $e',
@@ -366,8 +366,9 @@ class CryptoStage {
             qrypt.rsaKeyPair.privateKey,
           );
 
-          final Map<String, dynamic> signedPackage =
-              jsonDecode(decryptedPackageJson);
+          final Map<String, dynamic> signedPackage = jsonDecode(
+            decryptedPackageJson,
+          );
           final String originalData = signedPackage['data'];
           final String signature = signedPackage['signature'];
 
@@ -401,11 +402,9 @@ class CryptoStage {
 
       case EncryptionMethod.mlKem:
         try {
-          if (qrypt.kemKeyPair == null ||
-              qrypt.kemKeyPair!.secretKey.isEmpty) {
+          if (qrypt.kemKeyPair == null || qrypt.kemKeyPair!.secretKey.isEmpty) {
             if (promptDelegate != null && promptDelegate.isAvailable) {
-              final selectedKeyPair =
-                  await promptDelegate.promptKemDecryptKeyPair(
+              final selectedKeyPair = await promptDelegate.promptKemDecryptKeyPair(
                 title: 'Select Decryption Key',
                 message:
                     'Please select an ML-KEM key pair to decapsulate this secret.',
@@ -573,9 +572,7 @@ class CryptoStage {
         }
       } catch (e) {
         if (kQryptDebugMode) {
-          print(
-            'Trial decryption against saved keys encountered error: $e',
-          );
+          print('Trial decryption against saved keys encountered error: $e');
         }
       }
     }

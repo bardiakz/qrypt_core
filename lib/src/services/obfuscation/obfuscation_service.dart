@@ -265,17 +265,14 @@ class ObfuscationService {
         ? (s) => s.replaceAll(_ws, '').toLowerCase()
         : (s) => s.trim().replaceAll(_ws, ' ').toLowerCase();
 
-    return (
-      encode: codec.obfuscate,
-      decode: (s) => codec.deobfuscate(prep(s)),
-    );
+    return (encode: codec.obfuscate, decode: (s) => codec.deobfuscate(prep(s)));
   }
 
   // ---- public API ----
 
   /// Public builder for custom v2 codecs.
   static ({String Function(String) encode, String Function(String) decode})
-      buildV2Codec(Map<String, String> map) => _buildV2(map);
+  buildV2Codec(Map<String, String> map) => _buildV2(map);
 
   static String obfuscate(ObfuscationMethod method, String text) =>
       _codec(method).encode(text);

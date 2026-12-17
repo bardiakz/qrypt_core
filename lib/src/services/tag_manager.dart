@@ -57,7 +57,9 @@ class TagManager {
     ObfuscationMethod obf,
   ) {
     final signPart = sign.name == 'none' ? '' : sign.name;
-    return Crypto.generateTagHash('${comp.name}${enc.name}$signPart${obf.name}');
+    return Crypto.generateTagHash(
+      '${comp.name}${enc.name}$signPart${obf.name}',
+    );
   }
 
   static final Map<String, TagMethods> _byTag = {};
@@ -149,10 +151,10 @@ class TagManager {
   // ---- Custom Map Tag Index ----
 
   static final List<({String rawHash, CustomTagMethods methods})>
-      _customRawHashes = _computeCustomRawHashes();
+  _customRawHashes = _computeCustomRawHashes();
 
   static List<({String rawHash, CustomTagMethods methods})>
-      _computeCustomRawHashes() {
+  _computeCustomRawHashes() {
     final list = <({String rawHash, CustomTagMethods methods})>[];
     for (final comp in CompressionMethod.values) {
       for (final enc in EncryptionMethod.values) {
@@ -226,10 +228,7 @@ class TagManager {
     for (final profile in profiles) {
       final tags = computeCustomTagsForMap(profile.map);
       for (final entry in tags.entries) {
-        _customByTag[entry.key] = (
-          methods: entry.value,
-          profile: profile,
-        );
+        _customByTag[entry.key] = (methods: entry.value, profile: profile);
       }
     }
     _customLongestFirst = _customByTag.keys.toList()

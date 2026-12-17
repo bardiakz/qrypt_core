@@ -33,11 +33,11 @@ class InputHandler {
     CompressionStage compressionStage = const CompressionStage(),
     CryptoStage? cryptoStage,
     SignatureStage signatureStage = const SignatureStage(),
-  })  : _defaultPromptDelegate = promptDelegate,
-        _compressionStage = compressionStage,
-        _cryptoStage =
-            cryptoStage ?? CryptoStage(aesKeyResolver: aesKeyResolver),
-        _signatureStage = signatureStage;
+  }) : _defaultPromptDelegate = promptDelegate,
+       _compressionStage = compressionStage,
+       _cryptoStage =
+           cryptoStage ?? CryptoStage(aesKeyResolver: aesKeyResolver),
+       _signatureStage = signatureStage;
 
   PipelinePromptDelegate? _resolveDelegate([PipelinePromptDelegate? override]) {
     return override ?? _defaultPromptDelegate;
@@ -99,32 +99,28 @@ class InputHandler {
   Future<Qrypt> handleVerify(
     Qrypt qrypt, [
     PipelinePromptDelegate? promptDelegate,
-  ]) =>
-      handleVerifyWithDelegate(qrypt, _resolveDelegate(promptDelegate));
+  ]) => handleVerifyWithDelegate(qrypt, _resolveDelegate(promptDelegate));
 
   Future<Qrypt> handleVerifyWithDelegate(
     Qrypt qrypt, [
     PipelinePromptDelegate? promptDelegate,
-  ]) =>
-      _signatureStage.verify(
-        qrypt,
-        promptDelegate: _resolveDelegate(promptDelegate),
-      );
+  ]) => _signatureStage.verify(
+    qrypt,
+    promptDelegate: _resolveDelegate(promptDelegate),
+  );
 
   Future<Qrypt> handleDecrypt(
     Qrypt qrypt, [
     PipelinePromptDelegate? promptDelegate,
-  ]) =>
-      handleDecryptWithDelegate(qrypt, _resolveDelegate(promptDelegate));
+  ]) => handleDecryptWithDelegate(qrypt, _resolveDelegate(promptDelegate));
 
   Future<Qrypt> handleDecryptWithDelegate(
     Qrypt qrypt, [
     PipelinePromptDelegate? promptDelegate,
-  ]) =>
-      _cryptoStage.decryptPayload(
-        qrypt,
-        promptDelegate: _resolveDelegate(promptDelegate),
-      );
+  ]) => _cryptoStage.decryptPayload(
+    qrypt,
+    promptDelegate: _resolveDelegate(promptDelegate),
+  );
 
   Qrypt handleDeCompression(Qrypt qrypt) => _compressionStage.decompress(qrypt);
 
@@ -144,12 +140,11 @@ class InputHandler {
     PipelinePromptDelegate? promptDelegate,
     Qrypt qrypt,
     bool useTag,
-  ) =>
-      handleDeProcessWithDelegate(
-        qrypt,
-        useTag,
-        promptDelegate: _resolveDelegate(promptDelegate),
-      );
+  ) => handleDeProcessWithDelegate(
+    qrypt,
+    useTag,
+    promptDelegate: _resolveDelegate(promptDelegate),
+  );
 
   Future<Qrypt> handleDeProcessWithDelegate(
     Qrypt qrypt,
@@ -163,8 +158,9 @@ class InputHandler {
       if (qrypt.getSignMethod() != SignMethod.none) {
         qrypt = await handleVerifyWithDelegate(qrypt, delegate);
       }
-      final decryptDelegate =
-          (delegate != null && delegate.isAvailable) ? delegate : null;
+      final decryptDelegate = (delegate != null && delegate.isAvailable)
+          ? delegate
+          : null;
       qrypt = await handleDecryptWithDelegate(qrypt, decryptDelegate);
       qrypt = handleDeCompression(qrypt);
       return qrypt;
@@ -213,9 +209,7 @@ class InputHandler {
       final matchedTag = customMatch.tag;
       final details = customMatch.match;
       if (kQryptDebugMode) {
-        print(
-          'custom tag matched: $matchedTag (map: ${details.profile.name})',
-        );
+        print('custom tag matched: $matchedTag (map: ${details.profile.name})');
       }
       qrypt.text = qrypt.text.substring(matchedTag.length);
       qrypt.obfuscation = ObfuscationMethod.custom;
@@ -271,7 +265,8 @@ class InputHandler {
     PipelinePromptDelegate? delegate,
   ) async {
     if (qrypt.sign == SignMethod.rsaPss) {
-      final hasKey = (qrypt.rsaVerifyPublicKey != null &&
+      final hasKey =
+          (qrypt.rsaVerifyPublicKey != null &&
               qrypt.rsaVerifyPublicKey!.isNotEmpty) ||
           (qrypt.rsaSenderPublicKey.isNotEmpty &&
               qrypt.rsaSenderPublicKey != 'noPublicKey');
@@ -294,7 +289,8 @@ class InputHandler {
     }
 
     if (qrypt.sign == SignMethod.mlDsa) {
-      final hasKey = qrypt.dsaVerifyPublicKey != null &&
+      final hasKey =
+          qrypt.dsaVerifyPublicKey != null &&
           qrypt.dsaVerifyPublicKey!.isNotEmpty;
       if (!hasKey) {
         if (delegate == null || !delegate.isAvailable) {
@@ -324,9 +320,7 @@ class InputHandler {
       if (qrypt.rsaKeyPair.privateKey.isEmpty ||
           qrypt.rsaKeyPair.privateKey == 'noPrivateKey') {
         if (delegate == null || !delegate.isAvailable) {
-          throw Exception(
-            'Decryption cancelled: No context to select RSA key',
-          );
+          throw Exception('Decryption cancelled: No context to select RSA key');
         }
         final selection = await delegate.promptRsaDecryptKeyPair(
           title: 'Select Decryption Key',

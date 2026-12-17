@@ -7,7 +7,9 @@ import 'package:qrypt_core/qrypt_core.dart';
 
 void main() {
   final vectors =
-      jsonDecode(File('test/fixtures/v2_generator_vectors.json').readAsStringSync())
+      jsonDecode(
+            File('test/fixtures/v2_generator_vectors.json').readAsStringSync(),
+          )
           as Map<String, dynamic>;
 
   group('Sha256Random', () {
@@ -49,8 +51,11 @@ void main() {
 
     test('char pools hold exactly one code point per entry', () {
       for (final e in kV2CharPools.entries) {
-        expect(e.value.every((s) => s.runes.length == 1), isTrue,
-            reason: e.key);
+        expect(
+          e.value.every((s) => s.runes.length == 1),
+          isTrue,
+          reason: e.key,
+        );
       }
     });
   });
@@ -90,9 +95,16 @@ void main() {
       for (final pool in V2MapGenerator.allPools) {
         final m = V2MapGenerator.generate(pool, random: Random(1));
         ObfuscationService.rebuildWith({ObfuscationMethod.en1v2: m});
-        expect(ObfuscationService.isAvailable(ObfuscationMethod.en1v2), isTrue,
-            reason: '$pool: ${ObfuscationService.unavailableReason(ObfuscationMethod.en1v2)}');
-        final enc = ObfuscationService.obfuscate(ObfuscationMethod.en1v2, payload);
+        expect(
+          ObfuscationService.isAvailable(ObfuscationMethod.en1v2),
+          isTrue,
+          reason:
+              '$pool: ${ObfuscationService.unavailableReason(ObfuscationMethod.en1v2)}',
+        );
+        final enc = ObfuscationService.obfuscate(
+          ObfuscationMethod.en1v2,
+          payload,
+        );
         expect(
           ObfuscationService.deobfuscate(ObfuscationMethod.en1v2, enc),
           payload,

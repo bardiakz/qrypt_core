@@ -25,4 +25,3 @@ class RsaPayloadTooLargeException implements Exception {
       '(your data compressed to $actualBytes bytes). '
       'Use AES-GCM for larger payloads.';
 }
-

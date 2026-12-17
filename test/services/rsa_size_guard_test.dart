@@ -13,35 +13,32 @@ void main() {
     ih = InputHandler();
     rsaService = const RsaCryptoService();
 
-    rsa2048KeyPair = rsaService.createKeyPair(
-      'Guard-2048',
-      keySize: 2048,
-    );
+    rsa2048KeyPair = rsaService.createKeyPair('Guard-2048', keySize: 2048);
 
-    rsa3072KeyPair = rsaService.createKeyPair(
-      'Guard-3072',
-      keySize: 3072,
-    );
+    rsa3072KeyPair = rsaService.createKeyPair('Guard-3072', keySize: 3072);
   });
 
   group('RsaPayloadTooLargeException', () {
-    test('formats error message with byte counts and AES-GCM recommendation', () {
-      const exception = RsaPayloadTooLargeException(
-        maxBytes: 141,
-        actualBytes: 250,
-      );
+    test(
+      'formats error message with byte counts and AES-GCM recommendation',
+      () {
+        const exception = RsaPayloadTooLargeException(
+          maxBytes: 141,
+          actualBytes: 250,
+        );
 
-      expect(exception.maxBytes, equals(141));
-      expect(exception.actualBytes, equals(250));
-      expect(
-        exception.toString(),
-        equals(
-          'RSA-OAEP-256 can encrypt at most 141 bytes '
-          '(your data compressed to 250 bytes). '
-          'Use AES-GCM for larger payloads.',
-        ),
-      );
-    });
+        expect(exception.maxBytes, equals(141));
+        expect(exception.actualBytes, equals(250));
+        expect(
+          exception.toString(),
+          equals(
+            'RSA-OAEP-256 can encrypt at most 141 bytes '
+            '(your data compressed to 250 bytes). '
+            'Use AES-GCM for larger payloads.',
+          ),
+        );
+      },
+    );
   });
 
   group('RSA Payload Size Guard in InputHandler', () {

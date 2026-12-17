@@ -415,8 +415,7 @@ class RsaCryptoService {
       final base64Lines = lines
           .where(
             (line) =>
-                !line.startsWith('-----BEGIN') &&
-                !line.startsWith('-----END'),
+                !line.startsWith('-----BEGIN') && !line.startsWith('-----END'),
           )
           .join('');
       if (base64Lines.isEmpty ||

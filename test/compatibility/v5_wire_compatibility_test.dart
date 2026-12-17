@@ -199,21 +199,18 @@ void main() {
       },
     );
 
-    test(
-      'RSA-OAEP-256 vector fails with wrong private key',
-      () async {
-        final vec = vectors.firstWhere(
-          (v) => v['id'] == 'v5_9_rsa_oaep256_gzip_en2v2',
-        );
-        final q = Qrypt.autoDecrypt(text: vec['ciphertext'] as String)
-          ..rsaKeyPair = rsaSender; // Wrong private key
+    test('RSA-OAEP-256 vector fails with wrong private key', () async {
+      final vec = vectors.firstWhere(
+        (v) => v['id'] == 'v5_9_rsa_oaep256_gzip_en2v2',
+      );
+      final q = Qrypt.autoDecrypt(text: vec['ciphertext'] as String)
+        ..rsaKeyPair = rsaSender; // Wrong private key
 
-        await expectLater(
-          () => inputHandler.handleDeProcess(null, q, true),
-          throwsA(anything),
-        );
-      },
-    );
+      await expectLater(
+        () => inputHandler.handleDeProcess(null, q, true),
+        throwsA(anything),
+      );
+    });
 
     test(
       'custom map v1 single JSON and bundle JSON parse cleanly without schema drift',
@@ -249,22 +246,48 @@ void main() {
       return sha256.convert(utf8.encode(canonical)).toString();
     }
 
-    test('all four v2 built-in maps retain 17 exact hex+colon keys and unique values', () {
-      const expectedKeys = {
-        '0', '1', '2', '3', '4', '5', '6', '7',
-        '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', ':',
-      };
-      for (final m in [
-        ObfuscationMethod.en1v2,
-        ObfuscationMethod.en2v2,
-        ObfuscationMethod.fa1v2,
-        ObfuscationMethod.fa2v2,
-      ]) {
-        final map = builtInV2MapForMethod(m);
-        expect(map.keys.toSet(), equals(expectedKeys), reason: '${m.name} key set drifted');
-        expect(map.values.toSet().length, equals(17), reason: '${m.name} duplicate token detected');
-        expect(hashCanonicalMap(map), isNotEmpty);
-      }
-    });
+    test(
+      'all four v2 built-in maps retain 17 exact hex+colon keys and unique values',
+      () {
+        const expectedKeys = {
+          '0',
+          '1',
+          '2',
+          '3',
+          '4',
+          '5',
+          '6',
+          '7',
+          '8',
+          '9',
+          'a',
+          'b',
+          'c',
+          'd',
+          'e',
+          'f',
+          ':',
+        };
+        for (final m in [
+          ObfuscationMethod.en1v2,
+          ObfuscationMethod.en2v2,
+          ObfuscationMethod.fa1v2,
+          ObfuscationMethod.fa2v2,
+        ]) {
+          final map = builtInV2MapForMethod(m);
+          expect(
+            map.keys.toSet(),
+            equals(expectedKeys),
+            reason: '${m.name} key set drifted',
+          );
+          expect(
+            map.values.toSet().length,
+            equals(17),
+            reason: '${m.name} duplicate token detected',
+          );
+          expect(hashCanonicalMap(map), isNotEmpty);
+        }
+      },
+    );
   });
 }

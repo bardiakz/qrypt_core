@@ -8,10 +8,7 @@ class RsaDecryptKeySelection {
   final RSAKeyPair keyPair;
   final String? senderPublicKey;
 
-  const RsaDecryptKeySelection({
-    required this.keyPair,
-    this.senderPublicKey,
-  });
+  const RsaDecryptKeySelection({required this.keyPair, this.senderPublicKey});
 }
 
 /// UI-agnostic contract used by the cryptographic pipeline when interactive
@@ -78,8 +75,7 @@ class HeadlessPipelinePromptDelegate implements PipelinePromptDelegate {
   Future<CustomObfuscationProfile?> promptCustomMap({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<String?> promptAesKey() async => null;
@@ -88,30 +84,26 @@ class HeadlessPipelinePromptDelegate implements PipelinePromptDelegate {
   Future<String?> promptRsaVerifyPublicKey({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<String?> promptMlDsaVerifyPublicKey({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<RsaDecryptKeySelection?> promptRsaDecryptKeyPair({
     required String title,
     required String message,
     required bool publicKeyRequired,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<QryptKEMKeyPair?> promptKemDecryptKeyPair({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   void showStatusMessage(String message, {bool isError = false}) {}

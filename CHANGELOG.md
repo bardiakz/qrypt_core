@@ -1,6 +1,6 @@
 ## 0.1.0
 
-- Initial release extracting Qrypt's pure-Dart, stateless cryptographic engine from `bardiakz/qrypt`:
+- Initial release of Qrypt's pure-Dart, stateless cryptographic engine:
   - Symmetric encryption (`AES-GCM`, `AES-CBC`, `AES-CTR`) and AES key validation/generation utilities
   - Asymmetric cryptography (`RSA-OAEP-256`, hybrid large-data encryption, `RSASSA-PSS-SHA256`, legacy `rsaSign`)
   - Post-quantum cryptography (`ML-KEM` encapsulation/decapsulation, `ML-DSA` signing/verification) via `oqs` with Web stubs

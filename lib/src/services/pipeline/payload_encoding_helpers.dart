@@ -96,7 +96,7 @@ String encodeSignedPackageForObfuscation(
   }
 }
 
-/// Decodes a signed package JSON string from [qrypt.text] according to the
+/// Decodes a signed package JSON string from `qrypt.text` according to the
 /// obfuscation representation used during signing.
 String decodeSignedPackageJson(
   Qrypt qrypt, {

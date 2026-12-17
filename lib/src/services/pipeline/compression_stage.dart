@@ -81,8 +81,9 @@ class CompressionStage {
       MemoryWiper.wipeBytes(previousBytes);
     }
 
-    final Uint8List plaintextBytes =
-        rawBytes is Uint8List ? rawBytes : Uint8List.fromList(rawBytes);
+    final Uint8List plaintextBytes = rawBytes is Uint8List
+        ? rawBytes
+        : Uint8List.fromList(rawBytes);
     if (!identical(rawBytes, plaintextBytes)) {
       MemoryWiper.wipeBytes(rawBytes);
     }

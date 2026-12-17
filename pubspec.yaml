@@ -3,6 +3,11 @@ description: Pure-Dart, stateless cryptographic pipeline, post-quantum KEM/DSA, 
 version: 0.1.0
 repository: https://github.com/bardiakz/qrypt_core
 homepage: https://github.com/bardiakz/qrypt_core
+topics:
+  - crypto
+  - encryption
+  - post-quantum
+  - obfuscation
 
 environment:
   sdk: ^3.8.1

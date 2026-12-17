@@ -8,13 +8,13 @@ Future<void> main() async {
 
   final encrypted = await handler.handleProcess(
     Qrypt.withTag(
-      text: 'Hello, qrypt_core!',
-      encryption: EncryptionMethod.aesGcm,
-      compression: CompressionMethod.gZip,
-      obfuscation: ObfuscationMethod.en2v2,
-      sign: SignMethod.none,
-      useTag: true,
-    )
+        text: 'Hello, qrypt_core!',
+        encryption: EncryptionMethod.aesGcm,
+        compression: CompressionMethod.gZip,
+        obfuscation: ObfuscationMethod.en2v2,
+        sign: SignMethod.none,
+        useTag: true,
+      )
       ..customKey = aesKey
       ..useCustomKey = true,
   );

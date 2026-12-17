@@ -9,15 +9,14 @@ void main() {
 
   final plaintexts = <String, String>{
     'ASCII': 'Hello, World! Testing Qrypt input handler symmetric pipeline.',
-    'Persian': 'این یک پیام آزمایشی به زبان فارسی برای سنجش سیستم رمزنگاری است.',
+    'Persian':
+        'این یک پیام آزمایشی به زبان فارسی برای سنجش سیستم رمزنگاری است.',
     'Emoji': '🚀🔐🛡️✨🎉',
-    '2KB string': 'The quick brown fox jumps over the lazy dog. 1234567890! ' * 36,
+    '2KB string':
+        'The quick brown fox jumps over the lazy dog. 1234567890! ' * 36,
   };
 
-  final compressions = [
-    CompressionMethod.none,
-    CompressionMethod.gZip,
-  ];
+  final compressions = [CompressionMethod.none, CompressionMethod.gZip];
 
   final encryptions = [
     EncryptionMethod.none,
@@ -58,7 +57,11 @@ void main() {
               final processed = await ih.handleProcess(inputQ);
               final taggedPayload = processed.text;
 
-              expect(taggedPayload, isNotEmpty, reason: '$label: payload is empty');
+              expect(
+                taggedPayload,
+                isNotEmpty,
+                reason: '$label: payload is empty',
+              );
 
               // 2. Configure and process decrypt
               final decryptQ = Qrypt.autoDecrypt(text: taggedPayload);

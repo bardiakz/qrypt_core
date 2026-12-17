@@ -9,8 +9,8 @@ class CustomObfuscationProfile {
     required this.map,
     this.poolsVersion = kV2PoolsVersion,
     DateTime? createdAt,
-  })  : id = id ?? const Uuid().v4(),
-        createdAt = createdAt ?? DateTime.now();
+  }) : id = id ?? const Uuid().v4(),
+       createdAt = createdAt ?? DateTime.now();
 
   final String id;
   final String name;
@@ -34,14 +34,12 @@ class CustomObfuscationProfile {
     return cleaned;
   }
 
-  /// Compact share format: {"v": 1, "n": name, "m": [17 values in 0-9,a-f,: order]}
+  /// Compact share format: `{"v": 1, "n": name, "m": [17 values in 0-9,a-f,: order]}`
   Map<String, dynamic> toShareJson() {
     return {
       'v': 1,
       'n': sanitizeName(name),
-      'm': [
-        for (final s in V2MapGenerator.symbols) map[s] ?? '',
-      ],
+      'm': [for (final s in V2MapGenerator.symbols) map[s] ?? ''],
     };
   }
 
@@ -70,7 +68,9 @@ class CustomObfuscationProfile {
     for (var i = 0; i < V2MapGenerator.symbols.length; i++) {
       final val = rawList[i];
       if (val is! String || val.isEmpty) {
-        throw FormatException('Invalid entry for "${V2MapGenerator.symbols[i]}"');
+        throw FormatException(
+          'Invalid entry for "${V2MapGenerator.symbols[i]}"',
+        );
       }
       map[V2MapGenerator.symbols[i]] = val;
     }

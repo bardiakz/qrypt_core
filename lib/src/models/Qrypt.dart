@@ -66,10 +66,9 @@ class Qrypt {
     this.customMap,
     this.kemReceiverPublicKey = 'noPublicKey',
     this.kemKeyPair,
-  }) : compression =
-           encryption == EncryptionMethod.mlKem
-               ? CompressionMethod.none
-               : compression;
+  }) : compression = encryption == EncryptionMethod.mlKem
+           ? CompressionMethod.none
+           : compression;
 
   Qrypt.withTag({
     required this.text,
@@ -81,10 +80,9 @@ class Qrypt {
     this.customMap,
     this.kemReceiverPublicKey = 'noPublicKey',
     this.kemKeyPair,
-  }) : compression =
-           encryption == EncryptionMethod.mlKem
-               ? CompressionMethod.none
-               : compression {
+  }) : compression = encryption == EncryptionMethod.mlKem
+           ? CompressionMethod.none
+           : compression {
     if (useTag) {
       TagManager.setTag(this);
     }

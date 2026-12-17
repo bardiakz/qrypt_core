@@ -25,7 +25,7 @@ import 'obfuscation_service.dart';
 class V2MapGenerator {
   V2MapGenerator._();
 
-  /// Order is the assignment order: the i-th chosen value maps to symbols[i].
+  /// Order is the assignment order: the i-th chosen value maps to `symbols[i]`.
   static const List<String> symbols = [
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', //
     'a', 'b', 'c', 'd', 'e', 'f', ':',
@@ -77,7 +77,9 @@ class V2MapGenerator {
     };
     final problems = ObfuscationService.validateV2Map(map);
     if (problems.isNotEmpty) {
-      throw StateError('Generated map failed validation:\n${problems.join('\n')}');
+      throw StateError(
+        'Generated map failed validation:\n${problems.join('\n')}',
+      );
     }
     return map;
   }
@@ -120,7 +122,9 @@ class Sha256Random implements Random {
       _pos = 0;
       for (var i = 0; i < 32; i += 4) {
         // Arithmetic, not shifts, so it is also correct on the web.
-        _words.add(d[i] * 16777216 + d[i + 1] * 65536 + d[i + 2] * 256 + d[i + 3]);
+        _words.add(
+          d[i] * 16777216 + d[i + 1] * 65536 + d[i + 2] * 256 + d[i + 3],
+        );
       }
     }
     return _words[_pos++];

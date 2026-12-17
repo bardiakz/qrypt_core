@@ -6,16 +6,20 @@ import 'package:qrypt_core/qrypt_core.dart';
 
 class _FakePipelinePromptDelegate implements PipelinePromptDelegate {
   bool available = true;
-  final Future<CustomObfuscationProfile?> Function(String title, String message)?
-      onPromptCustomMap;
+  final Future<CustomObfuscationProfile?> Function(
+    String title,
+    String message,
+  )?
+  onPromptCustomMap;
   final Future<String?> Function()? onPromptAesKey;
   final Future<String?> Function(String title, String message)?
-      onPromptRsaVerifyPublicKey;
+  onPromptRsaVerifyPublicKey;
   final Future<RsaDecryptKeySelection?> Function(
     String title,
     String message,
     bool publicKeyRequired,
-  )? onPromptRsaDecryptKeyPair;
+  )?
+  onPromptRsaDecryptKeyPair;
 
   final List<({String message, bool isError})> statusMessages = [];
 
@@ -44,34 +48,30 @@ class _FakePipelinePromptDelegate implements PipelinePromptDelegate {
   Future<String?> promptRsaVerifyPublicKey({
     required String title,
     required String message,
-  }) async =>
-      onPromptRsaVerifyPublicKey != null
-          ? onPromptRsaVerifyPublicKey!(title, message)
-          : null;
+  }) async => onPromptRsaVerifyPublicKey != null
+      ? onPromptRsaVerifyPublicKey!(title, message)
+      : null;
 
   @override
   Future<String?> promptMlDsaVerifyPublicKey({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<RsaDecryptKeySelection?> promptRsaDecryptKeyPair({
     required String title,
     required String message,
     required bool publicKeyRequired,
-  }) async =>
-      onPromptRsaDecryptKeyPair != null
-          ? onPromptRsaDecryptKeyPair!(title, message, publicKeyRequired)
-          : null;
+  }) async => onPromptRsaDecryptKeyPair != null
+      ? onPromptRsaDecryptKeyPair!(title, message, publicKeyRequired)
+      : null;
 
   @override
   Future<QryptKEMKeyPair?> promptKemDecryptKeyPair({
     required String title,
     required String message,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   void showStatusMessage(String message, {bool isError = false}) {
@@ -86,10 +86,13 @@ void main() {
   setUpAll(() async {
     QryptCore.initialize();
 
-    final vectorsJson = jsonDecode(
-      File('test/compatibility/golden_vectors/v5_9_vectors.json')
-          .readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final vectorsJson =
+        jsonDecode(
+              File(
+                'test/compatibility/golden_vectors/v5_9_vectors.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, dynamic>;
     final recipientMap = vectorsJson['rsa_recipient'] as Map<String, dynamic>;
     final senderMap = vectorsJson['rsa_sender'] as Map<String, dynamic>;
 
@@ -140,17 +143,18 @@ void main() {
 
         // Encrypt using an unindexed custom map and AES-CBC
         final ihEncrypt = InputHandler();
-        final input = Qrypt.withTag(
-          text: 'Headless delegate custom map + AES-CBC',
-          compression: CompressionMethod.gZip,
-          encryption: EncryptionMethod.aesCbc,
-          obfuscation: ObfuscationMethod.custom,
-          useTag: true,
-          sign: SignMethod.none,
-          customMap: customMap,
-        )
-          ..customKey = aesKey
-          ..useCustomKey = true;
+        final input =
+            Qrypt.withTag(
+                text: 'Headless delegate custom map + AES-CBC',
+                compression: CompressionMethod.gZip,
+                encryption: EncryptionMethod.aesCbc,
+                obfuscation: ObfuscationMethod.custom,
+                useTag: true,
+                sign: SignMethod.none,
+                customMap: customMap,
+              )
+              ..customKey = aesKey
+              ..useCustomKey = true;
         final encrypted = await ihEncrypt.handleProcess(input);
 
         var customMapPromptCount = 0;
@@ -177,7 +181,10 @@ void main() {
           true,
         );
 
-        expect(decrypted.text, equals('Headless delegate custom map + AES-CBC'));
+        expect(
+          decrypted.text,
+          equals('Headless delegate custom map + AES-CBC'),
+        );
         expect(customMapPromptCount, equals(1));
         expect(aesPromptCount, equals(1));
       },
@@ -190,13 +197,13 @@ void main() {
         final ihEncrypt = InputHandler();
         final signed = await ihEncrypt.handleProcess(
           Qrypt.withTag(
-            text: 'Headless RSA-PSS signed payload',
-            compression: CompressionMethod.gZip,
-            encryption: EncryptionMethod.aesGcm,
-            obfuscation: ObfuscationMethod.en2v2,
-            useTag: true,
-            sign: SignMethod.rsaPss,
-          )
+              text: 'Headless RSA-PSS signed payload',
+              compression: CompressionMethod.gZip,
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              useTag: true,
+              sign: SignMethod.rsaPss,
+            )
             ..customKey = aesKey
             ..useCustomKey = true
             ..rsaSignKeyPair = senderRsa,
@@ -296,13 +303,13 @@ void main() {
         const aesKey = '0123456789abcdef0123456789abcdef';
         final signed = await InputHandler().handleProcess(
           Qrypt.withTag(
-            text: 'Unmounted mid-flight test',
-            compression: CompressionMethod.none,
-            encryption: EncryptionMethod.aesGcm,
-            obfuscation: ObfuscationMethod.en2v2,
-            useTag: true,
-            sign: SignMethod.rsaPss,
-          )
+              text: 'Unmounted mid-flight test',
+              compression: CompressionMethod.none,
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              useTag: true,
+              sign: SignMethod.rsaPss,
+            )
             ..customKey = aesKey
             ..useCustomKey = true
             ..rsaSignKeyPair = senderRsa,
@@ -344,13 +351,13 @@ void main() {
 
         final encrypted = await ih.handleProcess(
           Qrypt.withTag(
-            text: 'Explicit headless delegate test',
-            compression: CompressionMethod.gZip,
-            encryption: EncryptionMethod.aesGcm,
-            obfuscation: ObfuscationMethod.en2v2,
-            useTag: true,
-            sign: SignMethod.none,
-          )
+              text: 'Explicit headless delegate test',
+              compression: CompressionMethod.gZip,
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              useTag: true,
+              sign: SignMethod.none,
+            )
             ..customKey = aesKey
             ..useCustomKey = true,
         );

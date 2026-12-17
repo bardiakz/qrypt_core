@@ -39,7 +39,11 @@ class Compression {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
     if (compressedData.isEmpty) return <int>[];
-    return _decodeBounded(Lz4Codec().decoder, compressedData, maxBytes: maxBytes);
+    return _decodeBounded(
+      Lz4Codec().decoder,
+      compressedData,
+      maxBytes: maxBytes,
+    );
   }
 
   static Uint8List brotliCompress(List<int> data) {
@@ -52,7 +56,11 @@ class Compression {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
     if (compressedData.isEmpty) return <int>[];
-    return _decodeBounded(BrotliCodec().decoder, compressedData, maxBytes: maxBytes);
+    return _decodeBounded(
+      BrotliCodec().decoder,
+      compressedData,
+      maxBytes: maxBytes,
+    );
   }
 
   static Uint8List zstdCompress(List<int> data) {
@@ -65,7 +73,11 @@ class Compression {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
     if (compressedData.isEmpty) return <int>[];
-    return _decodeBounded(ZstdCodec().decoder, compressedData, maxBytes: maxBytes);
+    return _decodeBounded(
+      ZstdCodec().decoder,
+      compressedData,
+      maxBytes: maxBytes,
+    );
   }
 
   static Uint8List _decodeBounded(
@@ -108,13 +120,25 @@ class Compression {
     required bool isLinux,
   }) {
     if (isWindows) {
-      return const ['eslz4-win64.dll', 'esbrotli-win64.dll', 'eszstd-win64.dll'];
+      return const [
+        'eslz4-win64.dll',
+        'esbrotli-win64.dll',
+        'eszstd-win64.dll',
+      ];
     }
     if (isMacOS) {
-      return const ['eslz4-mac64.dylib', 'esbrotli-mac64.dylib', 'eszstd-mac64.dylib'];
+      return const [
+        'eslz4-mac64.dylib',
+        'esbrotli-mac64.dylib',
+        'eszstd-mac64.dylib',
+      ];
     }
     if (isLinux) {
-      return const ['eslz4-linux64.so', 'esbrotli-linux64.so', 'eszstd-linux64.so'];
+      return const [
+        'eslz4-linux64.so',
+        'esbrotli-linux64.so',
+        'eszstd-linux64.so',
+      ];
     }
     throw UnsupportedError('Unsupported platform');
   }
@@ -136,7 +160,13 @@ class Compression {
       ...extraSearchPaths,
       path.join(execDir, 'lib'),
       if (isLinuxArm64) ...[
-        path.join(execDir, 'data', 'flutter_assets', 'native_libs', 'linux-arm64'),
+        path.join(
+          execDir,
+          'data',
+          'flutter_assets',
+          'native_libs',
+          'linux-arm64',
+        ),
         path.join(execDir, 'native_libs', 'linux-arm64'),
         if (includeCurrentDirFallback && currentDir != null)
           path.join(currentDir, 'native_libs', 'linux-arm64'),
@@ -149,7 +179,8 @@ class Compression {
     ];
 
     return candidatePaths.firstWhere(
-      (dir) => expectedLibs.every((lib) => File(path.join(dir, lib)).existsSync()),
+      (dir) =>
+          expectedLibs.every((lib) => File(path.join(dir, lib)).existsSync()),
       orElse: () => candidatePaths.firstWhere(
         (dir) => File(path.join(dir, expectedLibs.first)).existsSync(),
         orElse: () => candidatePaths.firstWhere(
@@ -182,7 +213,8 @@ class Compression {
           execDir: getExecutableDir(),
           expectedLibs: expectedLibs,
           includeCurrentDirFallback:
-              kQryptDebugMode || Platform.environment.containsKey('FLUTTER_TEST'),
+              kQryptDebugMode ||
+              Platform.environment.containsKey('FLUTTER_TEST'),
           currentDir: Directory.current.path,
           isLinuxArm64: Platform.isLinux && Abi.current() == Abi.linuxArm64,
           extraSearchPaths: extraSearchPaths,
@@ -223,7 +255,9 @@ class BoundedByteSink extends ByteConversionSinkBase {
     final sliceLen = end - start;
     _checkLimit(sliceLen);
     if (chunk is Uint8List) {
-      _builder.add(Uint8List.view(chunk.buffer, chunk.offsetInBytes + start, sliceLen));
+      _builder.add(
+        Uint8List.view(chunk.buffer, chunk.offsetInBytes + start, sliceLen),
+      );
     } else {
       _builder.add(chunk.sublist(start, end));
     }

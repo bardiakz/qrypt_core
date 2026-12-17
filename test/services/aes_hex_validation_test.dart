@@ -57,39 +57,47 @@ void main() {
       expect(() => Aes.fromHex('010g'), throwsA(isA<FormatException>()));
     });
 
-    test('decryptAesCbc throws FormatException on odd-length ciphertext or IV', () {
-      final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
-      const validIv = '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
+    test(
+      'decryptAesCbc throws FormatException on odd-length ciphertext or IV',
+      () {
+        final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
+        const validIv =
+            '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
 
-      // Odd ciphertext
-      expect(
-        () => Aes.decryptAesCbc('abc', validIv, key),
-        throwsA(isA<FormatException>()),
-      );
+        // Odd ciphertext
+        expect(
+          () => Aes.decryptAesCbc('abc', validIv, key),
+          throwsA(isA<FormatException>()),
+        );
 
-      // Odd IV
-      expect(
-        () => Aes.decryptAesCbc('abcd', '012', key),
-        throwsA(isA<FormatException>()),
-      );
-    });
+        // Odd IV
+        expect(
+          () => Aes.decryptAesCbc('abcd', '012', key),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
 
-    test('decryptAesCtr throws FormatException on odd-length ciphertext or IV', () {
-      final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
-      const validIv = '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
+    test(
+      'decryptAesCtr throws FormatException on odd-length ciphertext or IV',
+      () {
+        final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
+        const validIv =
+            '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
 
-      // Odd ciphertext
-      expect(
-        () => Aes.decryptAesCtr('abc', validIv, key),
-        throwsA(isA<FormatException>()),
-      );
+        // Odd ciphertext
+        expect(
+          () => Aes.decryptAesCtr('abc', validIv, key),
+          throwsA(isA<FormatException>()),
+        );
 
-      // Odd IV
-      expect(
-        () => Aes.decryptAesCtr('abcd', '012', key),
-        throwsA(isA<FormatException>()),
-      );
-    });
+        // Odd IV
+        expect(
+          () => Aes.decryptAesCtr('abcd', '012', key),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
 
     test('decryptAesGcm gracefully returns null on odd-length inputs', () {
       final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');

@@ -30,33 +30,40 @@ void main() {
       RegExp(r'''import\s+['"][^'"]*/providers/'''),
     ];
 
-    test('core surface contains zero Flutter, Riverpod, UI, or storage imports', () {
-      expect(coreFiles, isNotEmpty);
-      final violations = <String>[];
+    test(
+      'core surface contains zero Flutter, Riverpod, UI, or storage imports',
+      () {
+        expect(coreFiles, isNotEmpty);
+        final violations = <String>[];
 
-      for (final relPath in coreFiles) {
-        final file = File(relPath);
-        expect(file.existsSync(), isTrue, reason: 'Expected core file $relPath');
+        for (final relPath in coreFiles) {
+          final file = File(relPath);
+          expect(
+            file.existsSync(),
+            isTrue,
+            reason: 'Expected core file $relPath',
+          );
 
-        final lines = file.readAsLinesSync();
-        for (var i = 0; i < lines.length; i++) {
-          final line = lines[i].trim();
-          if (line.startsWith('//') || line.startsWith('///')) continue;
-          for (final pattern in forbiddenImportPatterns) {
-            if (pattern.hasMatch(line)) {
-              violations.add('$relPath:${i + 1}: $line');
+          final lines = file.readAsLinesSync();
+          for (var i = 0; i < lines.length; i++) {
+            final line = lines[i].trim();
+            if (line.startsWith('//') || line.startsWith('///')) continue;
+            for (final pattern in forbiddenImportPatterns) {
+              if (pattern.hasMatch(line)) {
+                violations.add('$relPath:${i + 1}: $line');
+              }
             }
           }
         }
-      }
 
-      expect(
-        violations,
-        isEmpty,
-        reason:
-            'Stateless pure-Dart qrypt_core boundary violated:\n${violations.join('\n')}',
-      );
-    });
+        expect(
+          violations,
+          isEmpty,
+          reason:
+              'Stateless pure-Dart qrypt_core boundary violated:\n${violations.join('\n')}',
+        );
+      },
+    );
   });
 
   group('qrypt_core stateless headless execution (QryptCore.initialize)', () {
@@ -78,16 +85,17 @@ void main() {
         );
 
         final handler = InputHandler();
-        final encryptModel = Qrypt.withTag(
-          text: 'Stateless qrypt_core CLI roundtrip!',
-          encryption: EncryptionMethod.aesGcm,
-          compression: CompressionMethod.gZip,
-          obfuscation: ObfuscationMethod.en2v2,
-          sign: SignMethod.none,
-          useTag: true,
-        )
-          ..customKey = rawKey
-          ..useCustomKey = true;
+        final encryptModel =
+            Qrypt.withTag(
+                text: 'Stateless qrypt_core CLI roundtrip!',
+                encryption: EncryptionMethod.aesGcm,
+                compression: CompressionMethod.gZip,
+                obfuscation: ObfuscationMethod.en2v2,
+                sign: SignMethod.none,
+                useTag: true,
+              )
+              ..customKey = rawKey
+              ..useCustomKey = true;
 
         final encrypted = await handler.handleProcess(encryptModel);
         expect(encrypted.text.isNotEmpty, isTrue);
@@ -105,10 +113,9 @@ void main() {
 
         // 2. Trial-decrypt via stateless StaticAesKeyResolver (e.g. CLI keyring)
         final resolverHandler = InputHandler(
-          aesKeyResolver: StaticAesKeyResolver(
-            [savedKey],
-            lastUsedKeyId: savedKey.id,
-          ),
+          aesKeyResolver: StaticAesKeyResolver([
+            savedKey,
+          ], lastUsedKeyId: savedKey.id),
         );
         final autoDecrypt = Qrypt.autoDecrypt(text: encrypted.text);
         final resolverResult = await resolverHandler.handleDeProcess(

@@ -12,7 +12,7 @@ class MlDsaCryptoService {
   Signature? _signature;
 
   MlDsaCryptoService({String algorithm = 'ML-DSA-65'})
-      : _algorithm = algorithm {
+    : _algorithm = algorithm {
     _initializeSignature();
   }
 

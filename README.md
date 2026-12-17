@@ -1,5 +1,8 @@
 # qrypt_core
 
+[![pub package](https://img.shields.io/pub/v/qrypt_core.svg?style=for-the-badge&logo=dart)](https://pub.dev/packages/qrypt_core)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+
 Pure-Dart, stateless cryptographic pipeline, post-quantum KEM/DSA, compression, and text obfuscation engine for [Qrypt](https://github.com/bardiakz/qrypt).
 
 `qrypt_core` contains zero Flutter, Riverpod, UI, or persistent storage dependencies, making it suitable for Flutter apps, CLI tools (`qrypt_cli`), backend/tooling scripts, and messaging applications.

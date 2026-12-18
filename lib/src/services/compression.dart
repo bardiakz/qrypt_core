@@ -6,5 +6,4 @@
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 export 'compression_io.dart'
-    if (dart.library.html) 'compression_web.dart'
     if (dart.library.js_interop) 'compression_web.dart';

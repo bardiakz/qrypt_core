@@ -1,7 +1,7 @@
 # qrypt_core
 
 [![pub package](https://img.shields.io/pub/v/qrypt_core.svg?style=for-the-badge&logo=dart)](https://pub.dev/packages/qrypt_core)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge)](LICENSE)
 
 Pure-Dart, stateless cryptographic pipeline, post-quantum KEM/DSA, compression, and text obfuscation engine for [Qrypt](https://github.com/bardiakz/qrypt).
 
@@ -92,3 +92,7 @@ QryptCore.initialize(
 
 - **Missing binaries behavior:** `Compression.setNativeLibPaths` and `OqsLoader.initialize` log a warning via `qryptLog(...)` (visible in debug builds or when `logSink` is set) if libraries are missing/fail to load, and calling `LZ4` / `Brotli` / `Zstd` / `ML-KEM` / `ML-DSA` at runtime will throw a dynamic library load error.
 - **Web:** Native `liboqs` and desktop `es_compression` codecs are unavailable and safely stubbed (`GZip`, AES, RSA, and obfuscation remain available).
+
+## License
+
+Licensed under the Apache License, Version 2.0 (`Apache-2.0`). See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.

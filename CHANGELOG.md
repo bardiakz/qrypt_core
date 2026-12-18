@@ -1,3 +1,7 @@
+## 0.2.0
+
+- **BREAKING:** Relicensed from MIT to Apache License 2.0 (Apache-2.0) and added a `NOTICE` file.
+
 ## 0.1.1
 
 - Added native binary download/setup documentation (`bardiakz/compression-binaries` and `bardiakz/liboqs-binaries`) and expected desktop/mobile setup instructions to `README.md`.

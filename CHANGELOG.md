@@ -1,3 +1,9 @@
+## 0.3.0
+
+- **BREAKING:** Migrated `oqs` dependency from `^4.3.0` to `^5.0.0` (aligned with `liboqs 0.17.0`). Consumers must upgrade bundled native `liboqs` binaries to `0.17.x`.
+- Updated default `OqsLoader` release archive fallback directory from `liboqs-0.16.0` to `liboqs-0.17.0`.
+- Verified cross-version `ML-KEM` and `ML-DSA` compatibility against frozen `liboqs 0.16.0` golden vectors.
+
 ## 0.2.0
 
 - **BREAKING:** Relicensed from MIT to Apache License 2.0 (Apache-2.0) and added a `NOTICE` file.

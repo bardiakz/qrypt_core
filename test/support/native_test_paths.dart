@@ -36,9 +36,15 @@ void initializeCoreForTests({
   if (envOqs != null && envOqs.isNotEmpty && Directory(envOqs).existsSync()) {
     libOqsArchiveRoot = envOqs;
   } else {
-    final siblingOqs = p.normalize(p.join('..', 'qrypt', 'liboqs-0.16.0'));
-    if (Directory(siblingOqs).existsSync()) {
-      libOqsArchiveRoot = siblingOqs;
+    final candidateRoots = [
+      p.normalize(p.join('..', 'qrypt', 'liboqs-0.17.0')),
+      p.normalize(p.join('..', 'oqs', 'liboqs-0.17.0')),
+    ];
+    for (final candidate in candidateRoots) {
+      if (Directory(candidate).existsSync()) {
+        libOqsArchiveRoot = candidate;
+        break;
+      }
     }
   }
 

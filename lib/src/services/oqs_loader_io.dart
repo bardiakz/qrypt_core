@@ -63,10 +63,10 @@ class OqsLoader {
       if (releaseArchiveRoot != null && releaseArchiveRoot.isNotEmpty)
         releaseArchiveRoot,
       ...extraSearchPaths,
-      path.join(execDir, 'liboqs-0.16.0'),
-      path.join(execDir, 'data', 'flutter_assets', 'liboqs-0.16.0'),
+      path.join(execDir, 'liboqs-0.17.0'),
+      path.join(execDir, 'data', 'flutter_assets', 'liboqs-0.17.0'),
       if (kQryptDebugMode || Platform.environment.containsKey('FLUTTER_TEST'))
-        path.join(currentDir, 'liboqs-0.16.0'),
+        path.join(currentDir, 'liboqs-0.17.0'),
     ];
 
     String? foundRoot;
@@ -156,7 +156,7 @@ class OqsLoader {
     } else if (kQryptDebugMode ||
         Platform.environment.containsKey('FLUTTER_TEST')) {
       LibOQSLoader.customPaths = LibraryPaths.fromReleaseArchive(
-        'liboqs-0.16.0',
+        'liboqs-0.17.0',
       );
     }
 

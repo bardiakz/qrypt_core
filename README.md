@@ -86,7 +86,7 @@ QryptCore.initialize(
   configureNativeCompression: true,
   nativeCompressionBasePath: '/path/to/compression/libs', // or nativeCompressionSearchPaths: [...]
   initializeLibOqs: true,
-  libOqsLibraryPath: '/path/to/liboqs.so', // or libOqsReleaseArchiveRoot: '/path/to/liboqs-0.16.0'
+  libOqsLibraryPath: '/path/to/liboqs.so', // or libOqsReleaseArchiveRoot: '/path/to/liboqs-0.17.0'
 );
 ```
 

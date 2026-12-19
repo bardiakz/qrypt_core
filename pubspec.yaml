@@ -30,3 +30,4 @@ dev_dependencies:
 
 false_secrets:
   - /test/compatibility/golden_vectors/v5_9_vectors.json
+  - /test/services/crypto_kat_test.dart

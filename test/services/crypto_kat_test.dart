@@ -24,6 +24,35 @@ import 'package:test/test.dart';
 String _hexFromBytes(List<int> bytes) =>
     bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 
+/// Sentinel RNG for [ParametersWithSaltConfiguration] during RSA-PSS
+/// verification, where PointyCastle requires a [SecureRandom] instance even
+/// though it is never invoked.
+class _UnusedSecureRandom implements SecureRandom {
+  @override
+  String get algorithmName => 'Unused';
+
+  Never _unused() =>
+      throw UnsupportedError('RNG must not be called during PSS verification');
+
+  @override
+  void seed(CipherParameters params) => _unused();
+
+  @override
+  int nextUint8() => _unused();
+
+  @override
+  int nextUint16() => _unused();
+
+  @override
+  int nextUint32() => _unused();
+
+  @override
+  BigInt nextBigInteger(int bitLength) => _unused();
+
+  @override
+  Uint8List nextBytes(int count) => _unused();
+}
+
 const _aesGcmValidVectors = <({int keyBits, int tcId, String comment, String key, String iv, String msg, String ctWithTag})>[
   (keyBits: 128, tcId: 1, comment: '', key: '5b9604fe14eadba931b0ccf34843dab9', iv: '028318abc1824029138141a2', msg: '001d0c231287c1182784554ca3a21908', ctWithTag: '26073cc1d851beff176384dc9896d5ff0a3ea7a5487cb5f7d70fb6c58d038554'),
   (keyBits: 128, tcId: 4, comment: '', key: 'bedcfb5a011ebc84600fcb296c15af0d', iv: '438a547a94ea88dce46c6c85', msg: '', ctWithTag: '960247ba5cde02e41a313c4c0136edc3'),
@@ -359,7 +388,7 @@ void main() {
           false,
           ParametersWithSaltConfiguration(
             PublicKeyParameter<RSAPublicKey>(publicKey),
-            SecureRandom('Fortuna')..seed(KeyParameter(Uint8List(32))),
+            _UnusedSecureRandom(),
             32,
           ),
         );

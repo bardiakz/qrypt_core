@@ -50,8 +50,7 @@ void main() {
 
   group('Frozen liboqs 0.16.0 ML-KEM compatibility', () {
     test('all parameter sets decapsulate to the exact frozen shared secret', () {
-      final vectors = (suite['ml_kem'] as List)
-          .cast<Map<String, dynamic>>();
+      final vectors = (suite['ml_kem'] as List).cast<Map<String, dynamic>>();
       expect(vectors.length, equals(3));
 
       for (final v in vectors) {
@@ -88,98 +87,116 @@ void main() {
       }
     });
 
-    test('frozen tagged EN2v2 ML-KEM-768 wire payload auto-decapsulates', () async {
-      final wire = suite['ml_kem_wire'] as Map<String, dynamic>;
-      final alg = wire['algorithm'] as String;
-      final pub = base64Decode(wire['public_key'] as String);
-      final sec = base64Decode(wire['secret_key'] as String);
-      final expectedSecret = base64Decode(wire['shared_secret'] as String);
-      final payload = wire['wire_payload'] as String;
+    test(
+      'frozen tagged EN2v2 ML-KEM-768 wire payload auto-decapsulates',
+      () async {
+        final wire = suite['ml_kem_wire'] as Map<String, dynamic>;
+        final alg = wire['algorithm'] as String;
+        final pub = base64Decode(wire['public_key'] as String);
+        final sec = base64Decode(wire['secret_key'] as String);
+        final expectedSecret = base64Decode(wire['shared_secret'] as String);
+        final payload = wire['wire_payload'] as String;
 
-      final q = Qrypt.autoDecrypt(text: payload);
-      q.kemKeyPair = QryptKEMKeyPair.create(
-        name: 'frozen-wire-$alg',
-        algorithm: alg,
-        kemKeyPair: KEMKeyPair(
-          publicKey: Uint8List.fromList(pub),
-          secretKey: Uint8List.fromList(sec),
-        ),
-      );
+        final q = Qrypt.autoDecrypt(text: payload);
+        q.kemKeyPair = QryptKEMKeyPair.create(
+          name: 'frozen-wire-$alg',
+          algorithm: alg,
+          kemKeyPair: KEMKeyPair(
+            publicKey: Uint8List.fromList(pub),
+            secretKey: Uint8List.fromList(sec),
+          ),
+        );
 
-      final result = await inputHandler.handleDeProcess(null, q, true);
-      expect(result.kemSharedSecret, equals(expectedSecret));
-      expect(result.getEncryptionMethod(), equals(EncryptionMethod.mlKem));
-      expect(result.getCompressionMethod(), equals(CompressionMethod.none));
-      expect(result.getObfuscationMethod(), equals(ObfuscationMethod.en2v2));
-    });
+        final result = await inputHandler.handleDeProcess(null, q, true);
+        expect(result.kemSharedSecret, equals(expectedSecret));
+        expect(result.getEncryptionMethod(), equals(EncryptionMethod.mlKem));
+        expect(result.getCompressionMethod(), equals(CompressionMethod.none));
+        expect(result.getObfuscationMethod(), equals(ObfuscationMethod.en2v2));
+      },
+    );
   });
 
   group('Frozen liboqs 0.16.0 ML-DSA compatibility', () {
-    test('all parameter sets verify frozen signatures and reject tampering', () {
-      final vectors = (suite['ml_dsa'] as List)
-          .cast<Map<String, dynamic>>();
-      expect(vectors.length, equals(3));
+    test(
+      'all parameter sets verify frozen signatures and reject tampering',
+      () {
+        final vectors = (suite['ml_dsa'] as List).cast<Map<String, dynamic>>();
+        expect(vectors.length, equals(3));
 
-      for (final v in vectors) {
-        final alg = v['algorithm'] as String;
-        final expected = _expectedDsaSizes[alg]!;
-        final pub = Uint8List.fromList(base64Decode(v['public_key'] as String));
-        final sec = Uint8List.fromList(base64Decode(v['secret_key'] as String));
-        final msg = Uint8List.fromList(utf8.encode(v['message_utf8'] as String));
-        final sig = Uint8List.fromList(base64Decode(v['signature'] as String));
-
-        expect(pub.length, equals(expected.pub), reason: '$alg public key');
-        expect(sec.length, equals(expected.sec), reason: '$alg secret key');
-        expect(
-          sig.length,
-          lessThanOrEqualTo(expected.maxSig),
-          reason: '$alg signature max length',
-        );
-        expect(
-          MlDsaCryptoService.algorithmFromPublicKeyLength(pub.length),
-          equals(alg),
-        );
-        expect(
-          MlDsaCryptoService.algorithmFromSecretKeyLength(sec.length),
-          equals(alg),
-        );
-
-        final dsa = MlDsaCryptoService(algorithm: alg);
-        try {
-          expect(dsa.verifySignature(msg, sig, pub), isTrue, reason: alg);
-
-          final tamperedMsg = Uint8List.fromList(msg)..[0] ^= 0x01;
-          expect(
-            dsa.verifySignature(tamperedMsg, sig, pub),
-            isFalse,
-            reason: '$alg tampered message',
+        for (final v in vectors) {
+          final alg = v['algorithm'] as String;
+          final expected = _expectedDsaSizes[alg]!;
+          final pub = Uint8List.fromList(
+            base64Decode(v['public_key'] as String),
+          );
+          final sec = Uint8List.fromList(
+            base64Decode(v['secret_key'] as String),
+          );
+          final msg = Uint8List.fromList(
+            utf8.encode(v['message_utf8'] as String),
+          );
+          final sig = Uint8List.fromList(
+            base64Decode(v['signature'] as String),
           );
 
-          final tamperedSig = Uint8List.fromList(sig)..[0] ^= 0x01;
+          expect(pub.length, equals(expected.pub), reason: '$alg public key');
+          expect(sec.length, equals(expected.sec), reason: '$alg secret key');
           expect(
-            dsa.verifySignature(msg, tamperedSig, pub),
-            isFalse,
-            reason: '$alg tampered signature',
+            sig.length,
+            lessThanOrEqualTo(expected.maxSig),
+            reason: '$alg signature max length',
           );
-        } finally {
-          dsa.dispose();
+          expect(
+            MlDsaCryptoService.algorithmFromPublicKeyLength(pub.length),
+            equals(alg),
+          );
+          expect(
+            MlDsaCryptoService.algorithmFromSecretKeyLength(sec.length),
+            equals(alg),
+          );
+
+          final dsa = MlDsaCryptoService(algorithm: alg);
+          try {
+            expect(dsa.verifySignature(msg, sig, pub), isTrue, reason: alg);
+
+            final tamperedMsg = Uint8List.fromList(msg)..[0] ^= 0x01;
+            expect(
+              dsa.verifySignature(tamperedMsg, sig, pub),
+              isFalse,
+              reason: '$alg tampered message',
+            );
+
+            final tamperedSig = Uint8List.fromList(sig)..[0] ^= 0x01;
+            expect(
+              dsa.verifySignature(msg, tamperedSig, pub),
+              isFalse,
+              reason: '$alg tampered signature',
+            );
+          } finally {
+            dsa.dispose();
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('frozen tagged EN2v2 ML-DSA-65 wire payload verifies cleanly', () async {
-      final wire = suite['ml_dsa_wire'] as Map<String, dynamic>;
-      final pub = Uint8List.fromList(base64Decode(wire['public_key'] as String));
-      final expectedPlaintext = wire['plaintext'] as String;
-      final payload = wire['wire_payload'] as String;
+    test(
+      'frozen tagged EN2v2 ML-DSA-65 wire payload verifies cleanly',
+      () async {
+        final wire = suite['ml_dsa_wire'] as Map<String, dynamic>;
+        final pub = Uint8List.fromList(
+          base64Decode(wire['public_key'] as String),
+        );
+        final expectedPlaintext = wire['plaintext'] as String;
+        final payload = wire['wire_payload'] as String;
 
-      final q = Qrypt.autoDecrypt(text: payload);
-      q.dsaVerifyPublicKey = pub;
+        final q = Qrypt.autoDecrypt(text: payload);
+        q.dsaVerifyPublicKey = pub;
 
-      final result = await inputHandler.handleDeProcess(null, q, true);
-      expect(result.text, equals(expectedPlaintext));
-      expect(result.getSignMethod(), equals(SignMethod.mlDsa));
-      expect(result.getObfuscationMethod(), equals(ObfuscationMethod.en2v2));
-    });
+        final result = await inputHandler.handleDeProcess(null, q, true);
+        expect(result.text, equals(expectedPlaintext));
+        expect(result.getSignMethod(), equals(SignMethod.mlDsa));
+        expect(result.getObfuscationMethod(), equals(ObfuscationMethod.en2v2));
+      },
+    );
   });
 }

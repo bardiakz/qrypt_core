@@ -20,75 +20,91 @@ void main() {
 
   group('MlDsaCryptoService multi-size invariants (44, 65, 87)', () {
     for (final alg in MlDsaCryptoService.supportedParameterSets) {
-      test('$alg key lengths, auto-detection, sign/verify, and guards', () async {
-        final dsa = MlDsaCryptoService(algorithm: alg);
-        try {
-          final expected = dsa.getAlgorithmSizes(alg);
-          final info = dsa.getAlgorithmInfo();
+      test(
+        '$alg key lengths, auto-detection, sign/verify, and guards',
+        () async {
+          final dsa = MlDsaCryptoService(algorithm: alg);
+          try {
+            final expected = dsa.getAlgorithmSizes(alg);
+            final info = dsa.getAlgorithmInfo();
 
-          expect(info['algorithm'], equals(alg));
-          expect(info['isInitialized'], isTrue);
-          expect(info['publicKeySize'], equals(expected['publicKeySize']));
-          expect(info['secretKeySize'], equals(expected['secretKeySize']));
-          expect(info['maxSignatureSize'], equals(expected['maxSignatureSize']));
+            expect(info['algorithm'], equals(alg));
+            expect(info['isInitialized'], isTrue);
+            expect(info['publicKeySize'], equals(expected['publicKeySize']));
+            expect(info['secretKeySize'], equals(expected['secretKeySize']));
+            expect(
+              info['maxSignatureSize'],
+              equals(expected['maxSignatureSize']),
+            );
 
-          final kp = dsa.createKeyPair('Test_$alg');
-          expect(kp.publicKey.length, equals(expected['publicKeySize']));
-          expect(kp.secretKey.length, equals(expected['secretKeySize']));
-          expect(
-            MlDsaCryptoService.algorithmFromPublicKeyLength(kp.publicKey.length),
-            equals(alg),
-          );
-          expect(
-            MlDsaCryptoService.algorithmFromSecretKeyLength(kp.secretKey.length),
-            equals(alg),
-          );
-          expect(await dsa.validateKeyPair(kp.signatureKeyPair), isTrue);
+            final kp = dsa.createKeyPair('Test_$alg');
+            expect(kp.publicKey.length, equals(expected['publicKeySize']));
+            expect(kp.secretKey.length, equals(expected['secretKeySize']));
+            expect(
+              MlDsaCryptoService.algorithmFromPublicKeyLength(
+                kp.publicKey.length,
+              ),
+              equals(alg),
+            );
+            expect(
+              MlDsaCryptoService.algorithmFromSecretKeyLength(
+                kp.secretKey.length,
+              ),
+              equals(alg),
+            );
+            expect(await dsa.validateKeyPair(kp.signatureKeyPair), isTrue);
 
-          final message = Uint8List.fromList(utf8.encode('Verify $alg message'));
-          final signature = dsa.signMessage(message, kp.secretKey);
-          expect(
-            signature.length,
-            lessThanOrEqualTo(expected['maxSignatureSize']!),
-          );
-          expect(dsa.verifySignature(message, signature, kp.publicKey), isTrue);
+            final message = Uint8List.fromList(
+              utf8.encode('Verify $alg message'),
+            );
+            final signature = dsa.signMessage(message, kp.secretKey);
+            expect(
+              signature.length,
+              lessThanOrEqualTo(expected['maxSignatureSize']!),
+            );
+            expect(
+              dsa.verifySignature(message, signature, kp.publicKey),
+              isTrue,
+            );
 
-          // Tampered message & signature must fail closed.
-          final tamperedMessage = Uint8List.fromList(message)..[0] ^= 0x01;
-          expect(
-            dsa.verifySignature(tamperedMessage, signature, kp.publicKey),
-            isFalse,
-          );
-          final tamperedSig = Uint8List.fromList(signature)..[0] ^= 0x01;
-          expect(
-            dsa.verifySignature(message, tamperedSig, kp.publicKey),
-            isFalse,
-          );
+            // Tampered message & signature must fail closed.
+            final tamperedMessage = Uint8List.fromList(message)..[0] ^= 0x01;
+            expect(
+              dsa.verifySignature(tamperedMessage, signature, kp.publicKey),
+              isFalse,
+            );
+            final tamperedSig = Uint8List.fromList(signature)..[0] ^= 0x01;
+            expect(
+              dsa.verifySignature(message, tamperedSig, kp.publicKey),
+              isFalse,
+            );
 
-          // Truncated signature must not verify.
-          final truncatedSig = signature.sublist(0, signature.length - 1);
-          expect(
-            dsa.verifySignature(message, truncatedSig, kp.publicKey),
-            isFalse,
-          );
+            // Truncated signature must not verify.
+            final truncatedSig = signature.sublist(0, signature.length - 1);
+            expect(
+              dsa.verifySignature(message, truncatedSig, kp.publicKey),
+              isFalse,
+            );
 
-          // Wrong key lengths must throw FormatException.
-          expect(
-            () => dsa.signMessage(message, Uint8List(kp.secretKey.length - 1)),
-            throwsA(isA<FormatException>()),
-          );
-          expect(
-            () => dsa.verifySignature(
-              message,
-              signature,
-              Uint8List(kp.publicKey.length - 1),
-            ),
-            throwsA(isA<FormatException>()),
-          );
-        } finally {
-          dsa.dispose();
-        }
-      });
+            // Wrong key lengths must throw FormatException.
+            expect(
+              () =>
+                  dsa.signMessage(message, Uint8List(kp.secretKey.length - 1)),
+              throwsA(isA<FormatException>()),
+            );
+            expect(
+              () => dsa.verifySignature(
+                message,
+                signature,
+                Uint8List(kp.publicKey.length - 1),
+              ),
+              throwsA(isA<FormatException>()),
+            );
+          } finally {
+            dsa.dispose();
+          }
+        },
+      );
     }
 
     test('algorithm detection returns null for unknown key lengths', () {
@@ -101,7 +117,8 @@ void main() {
 
   group('InputHandler ML-DSA Encrypt-then-Sign pipeline', () {
     final ih = InputHandler();
-    const aesKey = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+    const aesKey =
+        '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 
     for (final alg in MlDsaCryptoService.supportedParameterSets) {
       test('AES-GCM + GZip + $alg + EN2v2 + Tag round-trip', () async {
@@ -222,34 +239,37 @@ void main() {
       );
     });
 
-    test('hybrid ML-KEM-768 encapsulation signed with ML-DSA-65 round-trips', () async {
-      final kemService = KemCryptoService();
-      final recipientKem = kemService.createKeyPair('Bob_KEM');
-      final dsa = MlDsaCryptoService(algorithm: 'ML-DSA-65');
-      final senderDsa = dsa.createKeyPair('Alice_DSA');
-      dsa.dispose();
+    test(
+      'hybrid ML-KEM-768 encapsulation signed with ML-DSA-65 round-trips',
+      () async {
+        final kemService = KemCryptoService();
+        final recipientKem = kemService.createKeyPair('Bob_KEM');
+        final dsa = MlDsaCryptoService(algorithm: 'ML-DSA-65');
+        final senderDsa = dsa.createKeyPair('Alice_DSA');
+        dsa.dispose();
 
-      final encQ = Qrypt.withKem(
-        text: '',
-        obfuscation: ObfuscationMethod.en2v2,
-        sign: SignMethod.mlDsa,
-        useTag: true,
-        kemReceiverPublicKey: base64Encode(recipientKem.publicKey),
-      );
-      encQ.dsaKeyPair = senderDsa;
+        final encQ = Qrypt.withKem(
+          text: '',
+          obfuscation: ObfuscationMethod.en2v2,
+          sign: SignMethod.mlDsa,
+          useTag: true,
+          kemReceiverPublicKey: base64Encode(recipientKem.publicKey),
+        );
+        encQ.dsaKeyPair = senderDsa;
 
-      final encapsulated = await ih.handleProcess(encQ);
-      expect(encapsulated.kemSharedSecret?.length, equals(32));
+        final encapsulated = await ih.handleProcess(encQ);
+        expect(encapsulated.kemSharedSecret?.length, equals(32));
 
-      final decQ = Qrypt.autoDecrypt(text: encapsulated.text);
-      decQ.kemKeyPair = recipientKem;
-      decQ.dsaVerifyPublicKey = senderDsa.publicKey;
+        final decQ = Qrypt.autoDecrypt(text: encapsulated.text);
+        decQ.kemKeyPair = recipientKem;
+        decQ.dsaVerifyPublicKey = senderDsa.publicKey;
 
-      final decapsulated = await ih.handleDeProcess(null, decQ, true);
-      expect(
-        decapsulated.kemSharedSecret,
-        equals(encapsulated.kemSharedSecret),
-      );
-    });
+        final decapsulated = await ih.handleDeProcess(null, decQ, true);
+        expect(
+          decapsulated.kemSharedSecret,
+          equals(encapsulated.kemSharedSecret),
+        );
+      },
+    );
   });
 }

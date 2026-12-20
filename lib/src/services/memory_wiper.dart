@@ -66,6 +66,7 @@ class MemoryWiper {
     qrypt.useCustomKey = false;
     qrypt.tag = '';
     qrypt.customMap = null;
+    qrypt.customProfile = null;
 
     qrypt.rsaKeyPair = RSAKeyPair.empty;
     qrypt.rsaSignKeyPair = null;

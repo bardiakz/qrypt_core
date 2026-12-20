@@ -1,0 +1,53 @@
+{
+  "id": "en-w1",
+  "displayName": "EN2 (Compact Words)",
+  "language": "en",
+  "normalization": "english",
+  "capitalizeClauseStart": false,
+  "templates": [
+    "{0}"
+  ],
+  "slotLabels": [
+    "Word"
+  ],
+  "pools": [
+    [
+      "acorn", "album", "almond", "anchor", "apron", "arch", "aspen", "attic",
+      "awning", "badger", "bagel", "bakery", "balcony", "bamboo", "banjo", "barley",
+      "barn", "barrel", "basil", "basin", "beacon", "beaker", "bean", "beet",
+      "bell", "berry", "birch", "biscuit", "bison", "blanket", "blossom", "board",
+      "boat", "bonnet", "book", "boot", "bottle", "boulder", "bouquet", "bowl",
+      "branch", "bread", "breeze", "brick", "bridge", "brook", "broom", "brush",
+      "bucket", "buckle", "bugle", "bulb", "butter", "button", "cabin", "cactus",
+      "cake", "canopy", "canyon", "cape", "carpet", "carrot", "cart", "cashew",
+      "castle", "cedar", "cellar", "celery", "chalk", "chapel", "cheese", "cherry",
+      "chest", "chime", "chimney", "chisel", "cider", "circle", "clamp", "clay",
+      "cliff", "cloak", "clock", "cloth", "cloud", "clover", "clove", "coach",
+      "coast", "cocoa", "coffee", "coil", "collar", "comb", "compass", "cone",
+      "cookie", "copper", "coral", "cord", "cork", "corn", "corner", "cottage",
+      "cotton", "couch", "cove", "cradle", "crane", "crate", "crayon", "creek",
+      "crown", "crumb", "cup", "curtain", "cushion", "cypress", "daisy", "date",
+      "dawn", "deck", "denim", "desk", "dew", "dial", "dill", "dish",
+      "dock", "dome", "door", "dough", "drawer", "drum", "dune", "easel",
+      "echo", "elm", "ember", "fable", "fabric", "farm", "faucet", "feather",
+      "felt", "fennel", "fern", "ferry", "fiddle", "field", "fig", "finch",
+      "flake", "flannel", "flask", "flax", "fleece", "flock", "floor", "flour",
+      "flute", "fog", "forge", "fork", "frame", "frost", "fruit", "funnel",
+      "garden", "garlic", "gate", "gecko", "ginger", "glade", "glass", "globe",
+      "glove", "grain", "granite", "grape", "grass", "gravel", "griddle", "groove",
+      "grove", "gull", "hammock", "handle", "harbor", "harp", "harvest", "hat",
+      "haven", "hay", "hazel", "hearth", "hedge", "herb", "heron", "hill",
+      "hinge", "hive", "holly", "honey", "hood", "horn", "hose", "hut",
+      "icicle", "igloo", "inlet", "inn", "iris", "iron", "island", "ivory",
+      "ivy", "jacket", "jade", "jam", "jar", "jasmine", "jelly", "jug",
+      "juniper", "kayak", "kettle", "key", "kiln", "kite", "knob", "knot",
+      "ladle", "lagoon", "lake", "lamp", "lane", "lantern", "lark", "latch",
+      "laurel", "lawn", "leaf", "ledge", "leek", "lemon", "lentil", "lilac",
+      "lily", "lime", "linen", "loaf", "loft", "log", "loom", "lotus",
+      "mango", "maple", "market", "marsh", "mason", "mat", "meadow", "melon",
+      "mill", "mint", "mirror", "mist", "mitten", "moss", "moth", "muffin",
+      "mug", "napkin", "needle", "nest", "net", "noodle", "nutmeg", "oak",
+      "oar", "oat", "ocean", "olive", "onion", "opal", "orchard", "otter"
+    ]
+  ]
+}

@@ -5,19 +5,21 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-import '../core_logger.dart';
-// The package's interface is also called ObfuscationMethod, so it MUST be
-// imported with a prefix to avoid clashing with Qrypt's enum of that name.
 import 'package:obfuscate/obfuscate.dart' as obfs;
+
+import '../../models/custom_obfuscation_profile.dart';
 import '../../models/obfuscation_method.dart';
 import '../../resources/obfuscation/built_in_obfuscation_maps.dart';
+import '../../resources/obfuscation/built_in_slot_seeds.dart';
 import '../../resources/obfuscation/built_in_v2_maps.dart';
+import '../../resources/obfuscation/slot_pools.dart';
 import '../../resources/obfuscation/v2_map_pools.dart';
+import '../core_logger.dart';
+import 'obfuscation_driver.dart';
 
 /// Helpers over Qrypt's [ObfuscationMethod] enum.
 ///
-/// Requires four NEW enum values (see MIGRATION.md): en1v2, en2v2, fa1v2,
-/// fa2v2. Never rename existing values: `.name` feeds the tag HMAC.
+/// Never rename existing values: `.name` feeds the tag HMAC.
 extension ObfuscationMethodX on ObfuscationMethod {
   /// Old per-character, space-delimited, case-insensitive map formats.
   /// Kept ONLY so old messages still decode.
@@ -29,7 +31,7 @@ extension ObfuscationMethodX on ObfuscationMethod {
     _ => false,
   };
 
-  /// New strict formats: the payload alphabet is the 16 hex digits plus the
+  /// Strict v2 formats: the payload alphabet is the 16 hex digits plus the
   /// ':' separator (AES layout `ciphertext:iv` is unchanged), mapped through a
   /// validated 17-entry map. Anything else is rejected on decode.
   bool get isV2Mapped => switch (this) {
@@ -40,10 +42,22 @@ extension ObfuscationMethodX on ObfuscationMethod {
     _ => false,
   };
 
-  /// Replaces the four copy-pasted `usesMappedObfuscation` lists:
-  /// the payload handed to obfuscation is hex (plus ':' for AES).
+  /// Binary-native positional slot formats (1 byte -> 1 word per 256-word slot).
+  bool get isSlotMapped => switch (this) {
+    ObfuscationMethod.en2v3 ||
+    ObfuscationMethod.fa2v3 ||
+    ObfuscationMethod.en3 ||
+    ObfuscationMethod.fa3 => true,
+    _ => false,
+  };
+
+  /// Upstream payload representation handed to obfuscation is hex (plus ':' for
+  /// AES). Includes slot-mapped methods (packed via `BinaryPayloadEnvelope`).
   bool get isHexMapped =>
-      isLegacyMapped || isV2Mapped || this == ObfuscationMethod.custom;
+      isLegacyMapped ||
+      isV2Mapped ||
+      isSlotMapped ||
+      this == ObfuscationMethod.custom;
 
   /// Returns the modern v2 equivalent for legacy mapped methods (en1->en1v2,
   /// en2->en2v2, fa1->fa1v2, fa2->fa2v2). Non-legacy methods are returned
@@ -64,14 +78,14 @@ typedef _Codec = ({_Fn encode, _Fn decode});
 ///
 /// Call [rebuild] (or [initialize]) after the map repository loads and after
 /// any custom-map change, THEN `TagManager.initializeTags()`: tags are
-/// themselves obfuscated, so they depend on the maps.
+/// themselves obfuscated, so they depend on the maps and slot pools.
 class ObfuscationService {
   ObfuscationService._();
 
   static Map<ObfuscationMethod, Map<String, String>> _legacyMapOverrides =
       const {};
 
-  static final Map<ObfuscationMethod, _Codec> _codecs = {};
+  static final Map<ObfuscationMethod, ObfuscationDriver> _drivers = {};
   static final Map<ObfuscationMethod, String> _unavailable = {};
   static bool _ready = false;
 
@@ -92,7 +106,8 @@ class ObfuscationService {
 
   /// Initializes all built-in obfuscation codecs with optional legacy v1 map
   /// overrides (used to decode older messages encoded with user-customized
-  /// legacy maps). Built-in v2 maps are locked and cannot be overridden.
+  /// legacy maps). Built-in v2 maps and slot seeds are locked and cannot be
+  /// overridden.
   static void initialize({
     Map<ObfuscationMethod, Map<String, String>> legacyMapOverrides = const {},
   }) {
@@ -125,31 +140,30 @@ class ObfuscationService {
     return const {};
   }
 
-  /// Test hook: build from explicit maps (legacy and v2), no repository.
+  /// Test hook: build from explicit maps (legacy and v2) plus frozen built-in
+  /// slot presets, no repository.
   static void rebuildWith(Map<ObfuscationMethod, Map<String, String>> maps) {
-    _codecs.clear();
+    _drivers.clear();
     _unavailable.clear();
 
-    _codecs[ObfuscationMethod.none] = (encode: (s) => s, decode: (s) => s);
+    _drivers[ObfuscationMethod.none] = TextObfuscationDriver(
+      encode: (s) => s,
+      decode: (s) => s,
+    );
 
-    // Identical output to the old implementations on valid input.
-    // Base64 now THROWS on invalid input instead of silently returning it.
     const rot13 = obfs.Rot13Codec();
     const b64 = obfs.Base64ObfuscationCodec();
-    _codecs[ObfuscationMethod.rot13] = (
+    _drivers[ObfuscationMethod.rot13] = TextObfuscationDriver(
       encode: rot13.obfuscate,
       decode: rot13.deobfuscate,
     );
-    _codecs[ObfuscationMethod.b64] = (
+    _drivers[ObfuscationMethod.b64] = TextObfuscationDriver(
       encode: b64.obfuscate,
       decode: b64.deobfuscate,
     );
 
-    // XOR: byte-safe base64 wire format. Messages made with the OLD raw
-    // code-unit XOR are deliberately NOT supported: they still match their
-    // tag but fail with DecodingException rather than decoding wrongly.
     final xor = obfs.XorCodec(xorKey);
-    _codecs[ObfuscationMethod.xor] = (
+    _drivers[ObfuscationMethod.xor] = TextObfuscationDriver(
       encode: xor.obfuscate,
       decode: xor.deobfuscate,
     );
@@ -157,7 +171,7 @@ class ObfuscationService {
     // Legacy maps: the frozen codec, so old messages decode byte-for-byte.
     for (final m in ObfuscationMethod.values.where((m) => m.isLegacyMapped)) {
       final map = Map<String, String>.unmodifiable(maps[m] ?? const {});
-      _codecs[m] = (
+      _drivers[m] = TextObfuscationDriver(
         encode: (s) => obfs.LegacyMapCodec.obfuscate(s, map),
         decode: (s) => obfs.LegacyMapCodec.deobfuscate(s, map),
       );
@@ -167,12 +181,33 @@ class ObfuscationService {
     // instead of crashing the app or producing undecodable messages.
     for (final m in ObfuscationMethod.values.where((m) => m.isV2Mapped)) {
       try {
-        _codecs[m] = _buildV2(maps[m] ?? const {});
+        final built = _buildV2(maps[m] ?? const {});
+        _drivers[m] = TextObfuscationDriver(
+          encode: built.encode,
+          decode: built.decode,
+        );
       } on obfs.ObfuscationException catch (e) {
         _unavailable[m] = e.message;
         qryptLog('Obfuscation method ${m.name} unavailable:\n${e.message}');
       }
     }
+
+    // Positional slot codecs (v3 compact words & rotating sentences).
+    for (final m in ObfuscationMethod.values.where((m) => m.isSlotMapped)) {
+      try {
+        final seed = builtInSlotSeedForMethod(m);
+        if (seed == null) {
+          throw obfs.ObfuscationException(
+            'No built-in SlotSeed configured for "${m.name}".',
+          );
+        }
+        _drivers[m] = BinaryObfuscationDriver(buildSlotCodec(seed));
+      } on Object catch (e) {
+        _unavailable[m] = e.toString();
+        qryptLog('Obfuscation method ${m.name} unavailable:\n$e');
+      }
+    }
+
     _ready = true;
   }
 
@@ -207,12 +242,7 @@ class ObfuscationService {
     );
     final problems = <String>[
       ...result.errors,
-      // Combining/zero-width values can be silently reordered or dropped by
-      // Unicode normalisation in clipboards and messengers => data
-      // corruption with no exception. Fatal for v2, not a warning.
       ...result.warnings.map((w) => '(fatal for v2) $w'),
-      // Exactly the 17 symbols: extra keys would let strict decoding accept
-      // characters that are not valid hex/separator.
       for (final k in map.keys)
         if (!_v2Domain.contains(k))
           'Unexpected key "$k" (v2 maps have exactly the 16 hex digits and ":").',
@@ -239,8 +269,6 @@ class ObfuscationService {
       }
     }
     if (!singleChar) {
-      // If one word were a prefix of another, tag startsWith() matching and
-      // partial pastes would be ambiguous.
       for (final a in map.entries) {
         for (final b in map.entries) {
           if (a.key != b.key && b.value.startsWith(a.value)) {
@@ -266,8 +294,6 @@ class ObfuscationService {
         ? obfs.SubstitutionCodec(map, strict: true)
         : obfs.TokenSubstitutionCodec(map);
 
-    // Input hygiene before decoding. After the tag is stripped, token
-    // output starts with a delimiter, hence trim().
     final _Fn prep = singleChar
         ? (s) => s.replaceAll(_ws, '').toLowerCase()
         : (s) => s.trim().replaceAll(_ws, ' ').toLowerCase();
@@ -281,14 +307,119 @@ class ObfuscationService {
   static ({String Function(String) encode, String Function(String) decode})
   buildV2Codec(Map<String, String> map) => _buildV2(map);
 
+  /// Builds a validated [obfs.PositionalSlotCodec] from [seed] and optional
+  /// user-defined [customTemplates].
+  static obfs.PositionalSlotCodec buildSlotCodec(
+    obfs.SlotSeed seed, {
+    List<String>? customTemplates,
+  }) {
+    final basePool = SlotPoolRegistry.byId(seed.poolId);
+    if (basePool == null) {
+      throw obfs.ObfuscationException('Unknown slot pool "${seed.poolId}".');
+    }
+    final pool = customTemplates == null
+        ? basePool
+        : SlotPoolRegistry.derivePoolWithCustomTemplates(
+            basePool,
+            customTemplates,
+          );
+    return obfs.PositionalSlotCodec.fromSeed(seed: seed, pool: pool);
+  }
+
+  /// Builds the appropriate [ObfuscationDriver] for a custom [profile].
+  ///
+  /// Throws [UnsupportedError] for [UnsupportedCustomPayload].
+  static ObfuscationDriver buildCustomDriver(CustomObfuscationProfile profile) {
+    return switch (profile.payload) {
+      final V2MapPayload p => () {
+        final built = _buildV2(p.map);
+        return TextObfuscationDriver(
+          encode: built.encode,
+          decode: built.decode,
+        );
+      }(),
+      final SlotSeedPayload p => BinaryObfuscationDriver(
+        buildSlotCodec(p.seed, customTemplates: p.customTemplates),
+      ),
+      final UnsupportedCustomPayload p => throw UnsupportedError(
+        'Custom profile "${profile.name}" (${p.kind}) is unsupported: '
+        '${p.reason}',
+      ),
+    };
+  }
+
+  /// Returns the registered [ObfuscationDriver] for a built-in [method].
+  static ObfuscationDriver driverFor(ObfuscationMethod method) {
+    if (method == ObfuscationMethod.custom) {
+      throw ArgumentError(
+        'ObfuscationMethod.custom requires passing an explicit profile or map; '
+        'use buildCustomDriver or buildV2Codec instead.',
+      );
+    }
+    if (!_ready) {
+      throw StateError(
+        'ObfuscationService not initialised: call initialize()/rebuild() '
+        'before obfuscating.',
+      );
+    }
+    final d = _drivers[method];
+    if (d == null) {
+      throw obfs.InvalidMapException(
+        'Obfuscation method "${method.name}" is unavailable: '
+        '${_unavailable[method] ?? 'no codec registered'}',
+      );
+    }
+    return d;
+  }
+
   static String obfuscate(ObfuscationMethod method, String text) =>
-      _codec(method).encode(text);
+      driverFor(method).encodeUntagged(text);
 
   static String deobfuscate(ObfuscationMethod method, String text) =>
-      _codec(method).decode(text);
+      driverFor(method).decodeUntagged(text);
+
+  static String encodeTagPrefix(ObfuscationMethod method, String rawTagHex) =>
+      driverFor(method).encodeTagPrefix(rawTagHex);
+
+  static String obfuscateTagged(
+    ObfuscationMethod method,
+    String rawTagHex,
+    String text,
+  ) => driverFor(method).encodeTagged(rawTagHex, text);
+
+  static String deobfuscateTagged(
+    ObfuscationMethod method,
+    String fullText, {
+    required String expectedTagHex,
+  }) =>
+      driverFor(method).decodeTagged(fullText, expectedTagHex: expectedTagHex);
+
+  static String obfuscateCustomUntagged(
+    CustomObfuscationProfile profile,
+    String text,
+  ) => buildCustomDriver(profile).encodeUntagged(text);
+
+  static String deobfuscateCustomUntagged(
+    CustomObfuscationProfile profile,
+    String text,
+  ) => buildCustomDriver(profile).decodeUntagged(text);
+
+  static String obfuscateCustomTagged(
+    CustomObfuscationProfile profile,
+    String rawTagHex,
+    String text,
+  ) => buildCustomDriver(profile).encodeTagged(rawTagHex, text);
+
+  static String deobfuscateCustomTagged(
+    CustomObfuscationProfile profile,
+    String fullText, {
+    required String expectedTagHex,
+  }) => buildCustomDriver(
+    profile,
+  ).decodeTagged(fullText, expectedTagHex: expectedTagHex);
 
   static bool isAvailable(ObfuscationMethod method) =>
-      _codecs.containsKey(method);
+      _drivers.containsKey(method);
 
   static String? unavailableReason(ObfuscationMethod method) =>
       _unavailable[method];
@@ -306,26 +437,4 @@ class ObfuscationService {
     for (final m in ObfuscationMethod.values)
       if (m == ObfuscationMethod.custom || isAvailable(m)) m,
   ];
-
-  static _Codec _codec(ObfuscationMethod method) {
-    if (method == ObfuscationMethod.custom) {
-      throw ArgumentError(
-        'ObfuscationMethod.custom requires passing an explicit map; use buildV2Codec instead',
-      );
-    }
-    if (!_ready) {
-      throw StateError(
-        'ObfuscationService not initialised: call initialize()/rebuild() '
-        'before obfuscating.',
-      );
-    }
-    final c = _codecs[method];
-    if (c == null) {
-      throw obfs.InvalidMapException(
-        'Obfuscation method "${method.name}" is unavailable: '
-        '${_unavailable[method] ?? 'no codec registered'}',
-      );
-    }
-    return c;
-  }
 }

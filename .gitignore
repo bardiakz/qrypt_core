@@ -5,3 +5,4 @@ build/
 pubspec.lock
 doc/api/
 *.log
+pubspec_overrides.yaml

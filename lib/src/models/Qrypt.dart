@@ -9,6 +9,7 @@
 import 'dart:typed_data';
 
 import 'compression_method.dart';
+import 'custom_obfuscation_profile.dart';
 import 'kem_key_pair.dart';
 import 'rsa_key_pair.dart';
 import 'sign_method.dart';
@@ -39,6 +40,7 @@ class Qrypt {
   bool useCustomKey = false;
   String tag = '';
   Map<String, String>? customMap;
+  CustomObfuscationProfile? customProfile;
 
   // ML-KEM properties
   String inputCiphertext = '';
@@ -71,6 +73,7 @@ class Qrypt {
     required CompressionMethod compression,
     required this.sign,
     this.customMap,
+    this.customProfile,
     this.kemReceiverPublicKey = 'noPublicKey',
     this.kemKeyPair,
   }) : compression = encryption == EncryptionMethod.mlKem
@@ -85,6 +88,7 @@ class Qrypt {
     required this.useTag,
     required this.sign,
     this.customMap,
+    this.customProfile,
     this.kemReceiverPublicKey = 'noPublicKey',
     this.kemKeyPair,
   }) : compression = encryption == EncryptionMethod.mlKem
@@ -103,6 +107,7 @@ class Qrypt {
     this.kemKeyPair,
     required this.sign,
     this.customMap,
+    this.customProfile,
   }) : encryption = EncryptionMethod.mlKem,
        compression = CompressionMethod.none {
     if (useTag) {
@@ -120,6 +125,7 @@ class Qrypt {
     required this.rsaReceiverPublicKey,
     required this.sign,
     this.customMap,
+    this.customProfile,
   }) {
     if (encryption == EncryptionMethod.rsa) {
       if (rsaReceiverPublicKey.isEmpty ||
@@ -138,7 +144,7 @@ class Qrypt {
     }
   }
 
-  Qrypt.autoDecrypt({required this.text, this.customMap}) {
+  Qrypt.autoDecrypt({required this.text, this.customMap, this.customProfile}) {
     useTag = true;
   }
 

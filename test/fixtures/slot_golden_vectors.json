@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "seeds": {
+    "en2v3": "obfslot:v1:en-w1:r1:APJXy6oT43SKY_tasNbbKQ",
+    "fa2v3": "obfslot:v1:fa-w1:r1:SO9atC_f80RiQTkEFvoUNg",
+    "en3": "obfslot:v1:en-s1:r1:lCG8HxU1gD46NDoHLSNm4g",
+    "fa3": "obfslot:v1:fa-s1:r1:fDSiVuqFg7R46fVl_QQqcQ"
+  },
+  "vectors": [
+    {
+      "id": "en2v3_none_gzip_tagged",
+      "obfuscation": "en2v3",
+      "compression": "gZip",
+      "encryption": "none",
+      "sign": "none",
+      "useTag": true,
+      "seed": "obfslot:v1:en-w1:r1:APJXy6oT43SKY_tasNbbKQ",
+      "plaintext": "Meet at the bakery garden at noon.",
+      "ciphertext": "island icicle onion frost cabin dew hedge iris iris iris iris iris iris faucet frame lotus lotus door harvest flax cotton harvest fork coach flax muffin flax coil maple leek door dish heron flax bison cotton coil anchor berry knob knot market chimney garlic garlic ladle frost iris hut arch gravel bell oar iris iris iris"
+    },
+    {
+      "id": "fa2v3_none_gzip_tagged",
+      "obfuscation": "fa2v3",
+      "compression": "gZip",
+      "encryption": "none",
+      "sign": "none",
+      "useTag": true,
+      "seed": "obfslot:v1:fa-w1:r1:SO9atC_f80RiQTkEFvoUNg",
+      "plaintext": "قرار ما ساعت چهار کنار کتابفروشی است.",
+      "ciphertext": "خیابان بالش تار بلبل پنجره زنگوله انبر قندان قندان قندان قندان قندان قندان پیراهن ایوان دندان زیره پرده خروس سقف ترازو زرشک حنا شیر سنجاب بلبل جایزه شیشه پله حصیر قاچ خبر پردیس دریچه رود ارکیده کتری شتر شبنم شتر خمیر جمعه پاییز ریشه انجیر بامبو جمعه شادی حلوا خاله جاده قایق بانو سکه خاکستر جوانه قایق بلوط زنبیل جاده شیر ساقه پدر تاج شیر سبزی زنگ سوسن خلخال دامنه فانوس سراب دختر پونه سینی انگور روستا پارک خروس صندلی قندان قندان قندان"
+    },
+    {
+      "id": "en3_none_none_tagged",
+      "obfuscation": "en3",
+      "compression": "none",
+      "encryption": "none",
+      "sign": "none",
+      "useTag": true,
+      "seed": "obfslot:v1:en-s1:r1:lCG8HxU1gD46NDoHLSNm4g",
+      "plaintext": "Meet at the bakery garden at noon.",
+      "ciphertext": "The young cyclist gripped the pan. Later, our perky florist won that toy. This meek receptionist shut one cookie. Today, my hasty vendor refreshed each toy. Soon, every hasty locksmith shut another robe. The short journalist readied the trophy. Later, our new author glimpsed that flute. This short dressmaker valued one cap. Today, my meek receptionist dropped each pin. Soon, every ready dressmaker gripped"
+    },
+    {
+      "id": "fa3_none_none_tagged",
+      "obfuscation": "fa3",
+      "compression": "none",
+      "encryption": "none",
+      "sign": "none",
+      "useTag": true,
+      "seed": "obfslot:v1:fa-s1:r1:fDSiVuqFg7R46fVl_QQqcQ",
+      "plaintext": "قرار ما ساعت چهار کنار کتابفروشی است.",
+      "ciphertext": "فردین فالوده، برچسب و شلوارک خرید. امروز ملوان کوفته، قمقمه و انگشتر برد. صبح عباس تمشک، مهره و انگشتر دید. دیروز عباس لوبیا، پودر و قبا گرفت. عصر طاهره رب، پلوپز و انگشتر داشت. اشکان تمشک، مهره و انگشتر خرید. امروز گلرخ تمشک، ترازو و زیپ برد. صبح پزشک لواش، پودر و یقه دید. دیروز طاهره رب، گهواره و برنز گرفت. عصر داریوش سوهان، دمپایی و بادکنک داشت. کوثر تمشک، مهره و انگشتر خرید. امروز عباس لوبیا، پمپ و شمشاد برد. صبح طاهره ریحان، گهواره و چرم دید. دیروز طاهره بلوبری، پودر و زمرد گرفت. عصر طاهره زالزالک، پودر و سرامیک داشت. طاهره زرشک، استکان و زنگوله خرید. امروز داریوش تمشک، مهره و انگشتر برد. صبح اشکان تمشک، ترازو و رباب دید."
+    }
+  ]
+}

@@ -1,3 +1,13 @@
+## 0.4.0
+
+- **BREAKING (toolchain):** Bumped Dart SDK constraint from `^3.8.1` to `^3.11.0` and `obfuscate` from `^1.0.1` to `^1.3.0`.
+- Added four new positional slot `ObfuscationMethod` presets (appended to preserve existing tag HMACs): `en2v3`, `fa2v3` (flat 1-slot compact words), `en3`, and `fa3` (rotating 4-slot English/Persian sentences). Existing `v1`, `v2`, `none`, `b64`, `rot13`, `xor`, and custom v2 map codecs stay unchanged (`defaultMethod` remains `en2v2`).
+- Added `BinaryPayloadEnvelope` (`0x01` single hex, `0x02` colon-separated hex with canonical arithmetic LEB128 lengths, `0x03` UTF-8 fallback) and unified `ObfuscationDriver` (`TextObfuscationDriver` / `BinaryObfuscationDriver`).
+- Added `SlotPoolRegistry`, `SlotPoolMetadata`, draft curated `r1` pools (`en-w1`, `fa-w1`, `en-s1`, `fa-s1`) generated from `tool/wordlists/*.json` via `tool/slot_pools.py`, and frozen `r1` seeds in `built_in_slot_seeds.dart`.
+- Extended `CustomObfuscationProfile` with sealed `CustomObfuscationPayload` (`V2MapPayload`, `SlotSeedPayload` with optional `customTemplates`, and `UnsupportedCustomPayload` preserving unrecognized future storage records verbatim), `v: 2` share JSON, and `parseShareInput()` for bare `obfslot:` seeds.
+- Added `Qrypt.customProfile` (cleared by `MemoryWiper.wipeQrypt`), keeping `Qrypt.customMap` source-compatible.
+- Updated `TagManager` with normalized slot token-prefix matching (`matchBuiltInTag`, `matchCustomTag`, `matchCustomProfile`, `hasAnyKnownTagPrefix`, `hasAnyKnownCustomTagPrefix`, `checkCustomProfileCollisions`), keeping `matchedTag` / `matchedCustomTag` / `hasKnownTagPrefix` / `hasKnownCustomTagPrefix` strictly text-only.
+
 ## 0.3.0
 
 - **BREAKING:** Migrated `oqs` dependency from `^4.3.0` to `^5.0.0` (aligned with `liboqs 0.17.0`). Consumers must upgrade bundled native `liboqs` binaries to `0.17.x`.

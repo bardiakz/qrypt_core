@@ -24,6 +24,10 @@ enum ObfuscationMethod {
   fa1v2,
   fa2v2,
   custom,
+  en2v3,
+  fa2v3,
+  en3,
+  fa3,
 }
 
 extension ObfuscationMethodName on ObfuscationMethod {
@@ -55,6 +59,14 @@ extension ObfuscationMethodName on ObfuscationMethod {
         return 'FA2 (Word-based)';
       case ObfuscationMethod.custom:
         return 'Custom';
+      case ObfuscationMethod.en2v3:
+        return 'EN2 (Compact Words)';
+      case ObfuscationMethod.fa2v3:
+        return 'FA2 (Compact Words)';
+      case ObfuscationMethod.en3:
+        return 'EN3 (Sentences)';
+      case ObfuscationMethod.fa3:
+        return 'FA3 (Sentences)';
       // case ObfuscationMethod.reverse:
       //   return 'Reverse';
     }
@@ -75,7 +87,12 @@ extension ObfuscationMethodName on ObfuscationMethod {
       case ObfuscationMethod.fa2:
       case ObfuscationMethod.en2v2:
       case ObfuscationMethod.fa2v2:
+      case ObfuscationMethod.en2v3:
+      case ObfuscationMethod.fa2v3:
         return 'Word-based';
+      case ObfuscationMethod.en3:
+      case ObfuscationMethod.fa3:
+        return 'Sentence-based';
       case ObfuscationMethod.b64:
         return 'Encoding';
       case ObfuscationMethod.rot13:
@@ -93,11 +110,15 @@ extension ObfuscationMethodName on ObfuscationMethod {
       case ObfuscationMethod.en2:
       case ObfuscationMethod.en1v2:
       case ObfuscationMethod.en2v2:
+      case ObfuscationMethod.en2v3:
+      case ObfuscationMethod.en3:
         return 'English';
       case ObfuscationMethod.fa1:
       case ObfuscationMethod.fa2:
       case ObfuscationMethod.fa1v2:
       case ObfuscationMethod.fa2v2:
+      case ObfuscationMethod.fa2v3:
+      case ObfuscationMethod.fa3:
         return 'Farsi/Persian';
       case ObfuscationMethod.none:
       case ObfuscationMethod.b64:
@@ -142,6 +163,14 @@ extension ObfuscationMethodDetails on ObfuscationMethod {
         return 'Farsi/Persian character-based substitution cipher (v2)';
       case ObfuscationMethod.fa2v2:
         return 'Farsi/Persian word-based substitution cipher (v2)';
+      case ObfuscationMethod.en2v3:
+        return 'English compact positional word obfuscation';
+      case ObfuscationMethod.fa2v3:
+        return 'Farsi/Persian compact positional word obfuscation';
+      case ObfuscationMethod.en3:
+        return 'English rotating sentence positional obfuscation';
+      case ObfuscationMethod.fa3:
+        return 'Farsi/Persian rotating sentence positional obfuscation';
       // case ObfuscationMethod.reverse:
       //   return 'String reversal obfuscation';
     }

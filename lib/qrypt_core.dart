@@ -33,7 +33,9 @@ export 'src/models/sign_method.dart';
 
 // Built-in obfuscation maps & pools
 export 'src/resources/obfuscation/built_in_obfuscation_maps.dart';
+export 'src/resources/obfuscation/built_in_slot_seeds.dart';
 export 'src/resources/obfuscation/built_in_v2_maps.dart';
+export 'src/resources/obfuscation/slot_pools.dart';
 export 'src/resources/obfuscation/v2_map_pools.dart';
 
 // Core utilities
@@ -47,6 +49,8 @@ export 'src/services/compression.dart';
 export 'src/services/crypto.dart';
 export 'src/services/kem/kem_crypto_service.dart';
 export 'src/services/ml_dsa/ml_dsa_crypto_service.dart';
+export 'src/services/obfuscation/binary_payload_envelope.dart';
+export 'src/services/obfuscation/obfuscation_driver.dart';
 export 'src/services/obfuscation/obfuscation_service.dart';
 export 'src/services/obfuscation/v2_map_generator.dart';
 export 'src/services/oqs_bridge.dart';

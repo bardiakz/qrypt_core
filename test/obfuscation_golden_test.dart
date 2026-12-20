@@ -155,6 +155,20 @@ void main() {
         final payload = m.isHexMapped
             ? 'deadbeef:0123456789abcdef' // AES layout: ciphertext:iv
             : 'SGVsbG8gV29ybGQ+/w==';
+        if (m.isSlotMapped) {
+          final prefix = ObfuscationService.encodeTagPrefix(m, tag);
+          final full = ObfuscationService.obfuscateTagged(m, tag, payload);
+          final match = TagManager.matchBuiltInTag(full);
+          expect(match, isNotNull, reason: 'slot tag match for ${m.name}');
+          expect(match!.isSlot, isTrue);
+          expect(match.displayTag, equals(prefix));
+          expect(match.rawTagHex, equals(tag));
+          expect(
+            ObfuscationService.deobfuscateTagged(m, full, expectedTagHex: tag),
+            equals(payload),
+          );
+          return;
+        }
         final prefix = ObfuscationService.obfuscate(m, tag);
         final full = ObfuscationService.obfuscate(m, tag + payload);
         expect(full.startsWith(prefix), isTrue, reason: 'prefix property');

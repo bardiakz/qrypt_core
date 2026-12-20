@@ -8,11 +8,13 @@
 import 'dart:convert';
 
 import '../models/Qrypt.dart';
+import '../models/custom_obfuscation_profile.dart';
 import '../models/encryption_method.dart';
 import '../models/kem_key_pair.dart';
 import '../models/obfuscation_method.dart';
 import '../models/sign_method.dart';
 import 'core_logger.dart';
+import 'obfuscation/obfuscation_driver.dart';
 import 'obfuscation/obfuscation_service.dart';
 import 'pipeline/aes_key_resolver.dart';
 import 'pipeline/compression_stage.dart';
@@ -65,41 +67,44 @@ class InputHandler {
 
   Future<Qrypt> handleSign(Qrypt qrypt) => _signatureStage.sign(qrypt);
 
-  Qrypt handleObfs(Qrypt qrypt) {
-    if (qrypt.getObfuscationMethod() == ObfuscationMethod.custom) {
-      final map = qrypt.customMap;
-      if (map == null || map.isEmpty) {
-        throw StateError(
-          'Custom obfuscation selected but no custom map provided',
+  CustomObfuscationProfile _resolveCustomProfile(Qrypt qrypt) {
+    final profile = qrypt.customProfile;
+    if (profile != null) {
+      if (!profile.isSupported) {
+        final p = profile.payload as UnsupportedCustomPayload;
+        throw UnsupportedError(
+          'Custom profile "${profile.name}" (${p.kind}) is unsupported: '
+          '${p.reason}',
         );
       }
-      final codec = ObfuscationService.buildV2Codec(map);
-      qrypt.text = codec.encode(qrypt.text);
-      return qrypt;
+      return profile;
     }
-    qrypt.text = ObfuscationService.obfuscate(
-      qrypt.getObfuscationMethod(),
-      qrypt.text,
-    );
+    final map = qrypt.customMap;
+    if (map == null || map.isEmpty) {
+      throw StateError(
+        'Custom obfuscation selected but no custom map or profile provided',
+      );
+    }
+    return CustomObfuscationProfile(name: 'Custom Map', map: map);
+  }
+
+  ObfuscationDriver _resolveDriver(Qrypt qrypt) {
+    final method = qrypt.getObfuscationMethod();
+    if (method == ObfuscationMethod.custom) {
+      return ObfuscationService.buildCustomDriver(_resolveCustomProfile(qrypt));
+    }
+    return ObfuscationService.driverFor(method);
+  }
+
+  Qrypt handleObfs(Qrypt qrypt) {
+    final driver = _resolveDriver(qrypt);
+    qrypt.text = driver.encodeUntagged(qrypt.text);
     return qrypt;
   }
 
   Qrypt handleDeObfs(Qrypt qrypt) {
-    if (qrypt.getObfuscationMethod() == ObfuscationMethod.custom) {
-      final map = qrypt.customMap;
-      if (map == null || map.isEmpty) {
-        throw StateError(
-          'Custom obfuscation selected but no custom map provided',
-        );
-      }
-      final codec = ObfuscationService.buildV2Codec(map);
-      qrypt.text = codec.decode(qrypt.text);
-      return qrypt;
-    }
-    qrypt.text = ObfuscationService.deobfuscate(
-      qrypt.getObfuscationMethod(),
-      qrypt.text,
-    );
+    final driver = _resolveDriver(qrypt);
+    qrypt.text = driver.decodeUntagged(qrypt.text);
     return qrypt;
   }
 
@@ -138,8 +143,15 @@ class InputHandler {
     if (qrypt.getSignMethod() != SignMethod.none) {
       qrypt = await handleSign(qrypt);
     }
-    qrypt.text = qrypt.tag + qrypt.text;
-    qrypt = handleObfs(qrypt);
+    final driver = _resolveDriver(qrypt);
+    if (driver is BinaryObfuscationDriver) {
+      qrypt.text = qrypt.tag.isNotEmpty
+          ? driver.encodeTagged(qrypt.tag, qrypt.text)
+          : driver.encodeUntagged(qrypt.text);
+    } else {
+      qrypt.text = qrypt.tag + qrypt.text;
+      qrypt = handleObfs(qrypt);
+    }
     return qrypt;
   }
 
@@ -193,42 +205,62 @@ class InputHandler {
     Qrypt qrypt,
     PipelinePromptDelegate? delegate,
   ) async {
-    final tag = TagManager.matchedTag(qrypt.text);
-    if (tag != null) {
+    final builtInMatch = TagManager.matchBuiltInTag(qrypt.text);
+    if (builtInMatch != null) {
       if (kQryptDebugMode) {
-        print('tag is $tag');
+        print('tag is ${builtInMatch.displayTag}');
       }
-      qrypt.text = qrypt.text.substring(tag.length);
+      qrypt.obfuscation = builtInMatch.methods.obfuscation;
+      qrypt.encryption = builtInMatch.methods.encryption;
+      qrypt.compression = builtInMatch.methods.compression;
+      qrypt.sign = builtInMatch.methods.sign;
+      if (builtInMatch.isSlot) {
+        qrypt.text = ObfuscationService.deobfuscateTagged(
+          builtInMatch.methods.obfuscation,
+          qrypt.text,
+          expectedTagHex: builtInMatch.rawTagHex,
+        );
+        return qrypt;
+      }
+      qrypt.text = qrypt.text.substring(builtInMatch.displayTag.length);
       if (kQryptDebugMode) {
         print('tag removed text: ${qrypt.text}');
       }
-      final methods = TagManager.getMethodsFromTag(tag);
-      qrypt.obfuscation = methods!.obfuscation;
-      qrypt.encryption = methods.encryption;
-      qrypt.compression = methods.compression;
-      qrypt.sign = methods.sign;
       return handleDeObfs(qrypt);
     }
 
-    // Check saved custom map tags
-    final customMatch = TagManager.matchedCustomTag(qrypt.text);
+    // Check saved custom profiles (v2 maps & positional slot seeds).
+    final customMatch = TagManager.matchCustomTag(qrypt.text);
     if (customMatch != null) {
-      final matchedTag = customMatch.tag;
       final details = customMatch.match;
       if (kQryptDebugMode) {
-        print('custom tag matched: $matchedTag (map: ${details.profile.name})');
+        print(
+          'custom tag matched: ${customMatch.displayTag} '
+          '(profile: ${details.profile.name})',
+        );
       }
-      qrypt.text = qrypt.text.substring(matchedTag.length);
       qrypt.obfuscation = ObfuscationMethod.custom;
       qrypt.encryption = details.methods.encryption;
       qrypt.compression = details.methods.compression;
       qrypt.sign = details.methods.sign;
-      qrypt.customMap = details.profile.map;
+      qrypt.customProfile = details.profile;
+      if (details.profile.isV2Map) {
+        qrypt.customMap = details.profile.map;
+      }
+      if (customMatch.isSlot) {
+        qrypt.text = ObfuscationService.deobfuscateCustomTagged(
+          details.profile,
+          qrypt.text,
+          expectedTagHex: customMatch.rawTagHex,
+        );
+        return qrypt;
+      }
+      qrypt.text = qrypt.text.substring(customMatch.displayTag.length);
       return handleDeObfs(qrypt);
     }
 
     if (delegate != null && delegate.isAvailable) {
-      // Fallback: prompt user to pick or import a custom map
+      // Fallback: prompt user to pick or import a custom profile.
       final selectedProfile = await delegate.promptCustomMap(
         title: 'Custom Map Required',
         message:
@@ -237,25 +269,33 @@ class InputHandler {
       if (selectedProfile == null) {
         throw const FormatException('Invalid tag format');
       }
-
-      final mapTags = TagManager.computeCustomTagsForMap(selectedProfile.map);
-      String? foundTag;
-      CustomTagMethods? foundMethods;
-      for (final entry in mapTags.entries) {
-        if (qrypt.text.startsWith(entry.key)) {
-          foundTag = entry.key;
-          foundMethods = entry.value;
-          break;
-        }
+      if (!selectedProfile.isSupported) {
+        final p = selectedProfile.payload as UnsupportedCustomPayload;
+        throw FormatException(
+          'Selected custom profile "${selectedProfile.name}" is unsupported: '
+          '${p.reason}',
+        );
       }
 
-      if (foundTag != null) {
-        qrypt.text = qrypt.text.substring(foundTag.length);
+      final match = TagManager.matchCustomProfile(selectedProfile, qrypt.text);
+      if (match != null) {
         qrypt.obfuscation = ObfuscationMethod.custom;
-        qrypt.encryption = foundMethods!.encryption;
-        qrypt.compression = foundMethods.compression;
-        qrypt.sign = foundMethods.sign;
-        qrypt.customMap = selectedProfile.map;
+        qrypt.encryption = match.methods.encryption;
+        qrypt.compression = match.methods.compression;
+        qrypt.sign = match.methods.sign;
+        qrypt.customProfile = selectedProfile;
+        if (selectedProfile.isV2Map) {
+          qrypt.customMap = selectedProfile.map;
+        }
+        if (match.isSlot) {
+          qrypt.text = ObfuscationService.deobfuscateCustomTagged(
+            selectedProfile,
+            qrypt.text,
+            expectedTagHex: match.rawTagHex,
+          );
+          return qrypt;
+        }
+        qrypt.text = qrypt.text.substring(match.displayTag.length);
         return handleDeObfs(qrypt);
       } else {
         throw const FormatException(

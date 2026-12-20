@@ -1,0 +1,3 @@
+tags:
+  native:
+    description: Requires native es_compression or liboqs binaries (e.g. sibling ../qrypt checkout).

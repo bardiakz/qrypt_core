@@ -39,5 +39,5 @@ jobs:
       - name: Analyze
         run: dart analyze
 
-      - name: Run tests
-        run: dart test
+      - name: Run pure-Dart tests
+        run: dart test --exclude-tags native

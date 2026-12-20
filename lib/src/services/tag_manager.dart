@@ -164,6 +164,12 @@ class TagManager {
               if (!bucket.containsKey(key)) {
                 bucket[key] = entry;
                 _allBuiltInSlotTags.add(entry);
+              } else {
+                qryptLog(
+                  'TagManager: normalized slot tag clash for "$key": '
+                  '${bucket[key]!.payload.obfuscation.name} vs ${obf.name}; '
+                  'keeping first.',
+                );
               }
             } else {
               _rawHashByTextTag[tag] = rawHash;
@@ -394,6 +400,45 @@ class TagManager {
         if (newTags.containsKey(entry.key)) {
           return 'Tag "${entry.key}" collides with custom profile '
               '"${existingProfile.name}"';
+        }
+      }
+      // Also check normalized token-prefix conflicts against built-in and
+      // custom slot tags (mirroring the slot-seed branch below).
+      for (final normEntry in _slotByNormAndLen.entries) {
+        final norm = normEntry.key;
+        final builtInSlots = [
+          for (final bucket in normEntry.value.values) ...bucket.values,
+        ];
+        for (final tag in newTags.keys) {
+          final textTokens = _tokenizeAll(norm, tag);
+          if (textTokens.isEmpty) continue;
+          for (final slot in builtInSlots) {
+            if (_tokensConflict(textTokens, slot.normalizedTokens)) {
+              return 'Tag "$tag" conflicts with built-in tag '
+                  '"${slot.displayTag}"';
+            }
+          }
+        }
+      }
+      for (final normEntry in _customSlotByNormAndLen.entries) {
+        final norm = normEntry.key;
+        final customSlots = [
+          for (final bucket in normEntry.value.values) ...bucket.values,
+        ];
+        for (final tag in newTags.keys) {
+          final textTokens = _tokenizeAll(norm, tag);
+          if (textTokens.isEmpty) continue;
+          for (final slot in customSlots) {
+            final existingProfile = slot.payload.profile;
+            if (excludeProfileId != null &&
+                existingProfile.id == excludeProfileId) {
+              continue;
+            }
+            if (_tokensConflict(textTokens, slot.normalizedTokens)) {
+              return 'Tag "$tag" conflicts with custom profile '
+                  '"${existingProfile.name}"';
+            }
+          }
         }
       }
       return null;

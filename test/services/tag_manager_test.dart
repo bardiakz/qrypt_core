@@ -189,8 +189,23 @@ void main() {
         expect(targetHash, isNotNull);
 
         final symbols = [
-          '0', '1', '2', '3', '4', '5', '6', '7',
-          '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', ':',
+          '0',
+          '1',
+          '2',
+          '3',
+          '4',
+          '5',
+          '6',
+          '7',
+          '8',
+          '9',
+          'a',
+          'b',
+          'c',
+          'd',
+          'e',
+          'f',
+          ':',
         ];
         final assigned = <String, String>{
           targetHash![0]: slotWords[0],

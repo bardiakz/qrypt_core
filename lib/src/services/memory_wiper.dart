@@ -79,6 +79,8 @@ class MemoryWiper {
 
     qrypt.dsaKeyPair = null;
     qrypt.dsaVerifyPublicKey = null;
+
+    qrypt.hasVerifiedBinaryPayload = false;
   }
 
   /// Creates a metadata-only copy of [source] containing only pipeline enum

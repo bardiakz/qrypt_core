@@ -66,6 +66,11 @@ class Qrypt {
   RSAKeyPair? rsaSignKeyPair;
   String? rsaVerifyPublicKey;
 
+  /// Set after signature verification restores raw bytes into
+  /// [deCompressedText] so [CryptoStage.decryptPayload] bypasses decoding
+  /// without relying on an in-band sentinel string.
+  bool hasVerifiedBinaryPayload = false;
+
   Qrypt({
     required this.text,
     required this.encryption,

@@ -600,5 +600,33 @@ void main() {
         );
       },
     );
+
+    test(
+      'literal BINARY_DATA_PLACEHOLDER round-trips losslessly without sentinel collision',
+      () async {
+        final handler = InputHandler();
+        final enc = await handler.handleProcess(
+          Qrypt.withTag(
+            text: 'BINARY_DATA_PLACEHOLDER',
+            encryption: EncryptionMethod.none,
+            obfuscation: ObfuscationMethod.b64,
+            compression: CompressionMethod.none,
+            sign: SignMethod.none,
+            useTag: true,
+          ),
+        );
+        final dec = await handler.handleDeProcess(
+          null,
+          Qrypt.autoDecrypt(text: enc.text),
+          true,
+        );
+        expect(dec.text, equals('BINARY_DATA_PLACEHOLDER'));
+        expect(dec.hasVerifiedBinaryPayload, isFalse);
+
+        dec.hasVerifiedBinaryPayload = true;
+        MemoryWiper.wipeQrypt(dec);
+        expect(dec.hasVerifiedBinaryPayload, isFalse);
+      },
+    );
   });
 }

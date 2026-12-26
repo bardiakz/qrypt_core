@@ -257,10 +257,11 @@ class CryptoStage {
     Qrypt qrypt, {
     PipelinePromptDelegate? promptDelegate,
   }) async {
-    if (qrypt.text == 'BINARY_DATA_PLACEHOLDER') {
+    if (qrypt.hasVerifiedBinaryPayload) {
+      qrypt.hasVerifiedBinaryPayload = false;
       if (kQryptDebugMode) {
         qryptLog(
-          'Decrypt - Using data from DSA verification, length: ${qrypt.deCompressedText.length}',
+          'Decrypt - Using data from signature verification, length: ${qrypt.deCompressedText.length}',
         );
       }
       return qrypt;

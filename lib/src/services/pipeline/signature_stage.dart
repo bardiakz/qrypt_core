@@ -302,13 +302,16 @@ class SignatureStage {
   void _restoreVerifiedMessage(Qrypt qrypt, Uint8List originalMessage) {
     if (qrypt.getEncryptionMethod() == EncryptionMethod.none) {
       qrypt.deCompressedText = originalMessage;
-      qrypt.text = 'BINARY_DATA_PLACEHOLDER';
+      qrypt.text = '';
+      qrypt.hasVerifiedBinaryPayload = true;
     } else {
       try {
         qrypt.text = utf8.decode(originalMessage);
+        qrypt.hasVerifiedBinaryPayload = false;
       } catch (_) {
         qrypt.deCompressedText = originalMessage;
-        qrypt.text = 'BINARY_DATA_PLACEHOLDER';
+        qrypt.text = '';
+        qrypt.hasVerifiedBinaryPayload = true;
       }
     }
   }

@@ -87,7 +87,11 @@ jobs:
           COMP_SHA256: ${{ matrix.comp_sha256 }}
         run: |
           set -euo pipefail
-          oqs_archive="$RUNNER_TEMP/liboqs_archive"
+          if [[ "$LIBOQS_URL" == *.zip ]]; then
+            oqs_archive="$RUNNER_TEMP/liboqs_archive.zip"
+          else
+            oqs_archive="$RUNNER_TEMP/liboqs_archive.tar.gz"
+          fi
           comp_archive="$RUNNER_TEMP/comp_archive.tar.gz"
           oqs_extract="$RUNNER_TEMP/liboqs_extract"
           oqs_root="$RUNNER_TEMP/liboqs"
@@ -97,7 +101,8 @@ jobs:
           curl -fsSL -o "$oqs_archive" "$LIBOQS_URL"
           echo "$LIBOQS_SHA256  $oqs_archive" | sha256sum -c -
           if [[ "$LIBOQS_URL" == *.zip ]]; then
-            unzip -q "$oqs_archive" -d "$oqs_extract"
+            OQS_ARCHIVE="$oqs_archive" OQS_EXTRACT="$oqs_extract" \
+              pwsh -NoProfile -Command 'Expand-Archive -LiteralPath $env:OQS_ARCHIVE -DestinationPath $env:OQS_EXTRACT -Force'
             oqs_dll=$(find "$oqs_extract" -type f -name 'oqs.dll' -print -quit)
             test -n "$oqs_dll"
             cp "$oqs_dll" "$oqs_root/$LIBOQS_SUBDIR/oqs.dll"

@@ -28,6 +28,7 @@ dev_dependencies:
   test: ^1.25.0
 
 false_secrets:
+  - /test/compatibility/aes_and_pem_migration_test.dart
   - /test/compatibility/golden_vectors/pre_pointycastle4_encrypt5_vectors.json
   - /test/compatibility/golden_vectors/v5_9_vectors.json
   - /test/services/crypto_kat_test.dart

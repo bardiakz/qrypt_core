@@ -16,9 +16,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:pointycastle/export.dart' hide Signer;
 import 'package:qrypt_core/qrypt_core.dart';
+import 'package:qrypt_core/src/services/aes/pc_aes_helper.dart';
+import 'package:qrypt_core/src/services/rsa/rsa_pem_parser.dart';
 import 'package:test/test.dart';
 
 String _hexFromBytes(List<int> bytes) =>
@@ -1414,16 +1415,13 @@ void main() {
   group('Wycheproof AES-GCM KATs (96-bit IV, 128-bit tag, empty AAD)', () {
     for (final v in _aesGcmValidVectors) {
       test('valid AES-${v.keyBits}-GCM tcId=${v.tcId} (${v.comment})', () {
-        final key = encrypt.Key.fromBase16(v.key);
-        final iv = encrypt.IV.fromBase16(v.iv);
+        final key = Aes.fromHex(v.key);
+        final iv = Aes.fromHex(v.iv);
         final expectedMsg = Aes.fromHex(v.msg);
 
         // Encrypt direction against fixed Wycheproof IV.
-        final encrypter = encrypt.Encrypter(
-          encrypt.AES(key, mode: encrypt.AESMode.gcm),
-        );
-        final encrypted = encrypter.encryptBytes(expectedMsg, iv: iv);
-        expect(_hexFromBytes(encrypted.bytes), equals(v.ctWithTag));
+        final encrypted = encryptAesGcmBytes(expectedMsg, key, iv);
+        expect(_hexFromBytes(encrypted), equals(v.ctWithTag));
 
         // Decrypt direction via Qrypt's Aes.decryptAesGcm.
         final decrypted = Aes.decryptAesGcm(v.ctWithTag, v.iv, key);
@@ -1436,7 +1434,7 @@ void main() {
       test(
         'rejects invalid AES-${v.keyBits}-GCM tcId=${v.tcId} (${v.comment})',
         () {
-          final key = encrypt.Key.fromBase16(v.key);
+          final key = Aes.fromHex(v.key);
           expect(Aes.decryptAesGcm(v.ctWithTag, v.iv, key), isNull);
         },
       );
@@ -1458,8 +1456,7 @@ void main() {
 
     for (final v in _oaepValidBinaryVectors) {
       test('valid binary tcId=${v.tcId} (${v.comment})', () {
-        final parser = encrypt.RSAKeyParser();
-        final privateKey = parser.parse(_oaepPrivateKeyPem) as RSAPrivateKey;
+        final privateKey = parseRsaPemKey(_oaepPrivateKeyPem) as RSAPrivateKey;
         final cipher = OAEPEncoding.withSHA256(RSAEngine());
         cipher.init(false, PrivateKeyParameter<RSAPrivateKey>(privateKey));
         final decrypted = cipher.process(base64.decode(v.ctB64));
@@ -1502,8 +1499,7 @@ void main() {
 
     for (final v in _pssValidBinaryVectors) {
       test('valid binary tcId=${v.tcId} (${v.comment})', () {
-        final parser = encrypt.RSAKeyParser();
-        final publicKey = parser.parse(_pssPublicKeyPem) as RSAPublicKey;
+        final publicKey = parseRsaPemKey(_pssPublicKeyPem) as RSAPublicKey;
         final verifier = PSSSigner(RSAEngine(), SHA256Digest(), SHA256Digest());
         verifier.init(
           false,

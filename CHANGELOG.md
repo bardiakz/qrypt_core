@@ -1,3 +1,18 @@
+## 0.5.0
+
+- **BREAKING:** Removed `package:encrypt` (`^5.0.3`) and upgraded `pointycastle` from `^3.9.1` to `^4.0.0`.
+- **BREAKING:** `parseAesKey` and `Aes` methods (`encryptAesCbc`, `decryptAesCbc`, `encryptAesGcm`, `decryptAesGcm`, `encryptAesCtr`, `decryptAesCtr`) now take and return `Uint8List` instead of `encrypt.Key` (same change in `CryptoStage` internals).
+- Replaced `encrypt.Encrypter` / `AES` / `Key` / `IV` with direct `pointycastle` calls via internal helper `lib/src/services/aes/pc_aes_helper.dart` (not exported from `lib/qrypt_core.dart`), preserving exact wire-format parity:
+  - `AES/CBC/PKCS7` (`Aes.encryptAesCbc` / `decryptAesCbc`)
+  - `AES/CTR/PKCS7` (`Aes.encryptAesCtr` / `decryptAesCtr`)
+  - Legacy hybrid `AES/SIC/PKCS7` (`RsaCryptoService.encryptLargeData` / `decryptLargeData`)
+  - `GCMBlockCipher(AESEngine())` (`Aes.encryptAesGcm` / `decryptAesGcm`)
+- Replaced `encrypt.RSAKeyParser` with an internal `asn1lib`-based parser (`lib/src/services/rsa/rsa_pem_parser.dart`, not exported from `lib/qrypt_core.dart`) supporting all 4 PKCS#1/PKCS#8 public and private RSA PEM headers, rejecting mismatched/nested/malformed/non-RSA PEMs, and validating private-key `publicExponent` consistency against Carmichael's totient `lcm(p-1, q-1)` (handling valid RFC 8017 / OpenSSL / Wycheproof keys where PointyCastle's pre-existing `RSAPrivateKey.publicExponent` formula diverges because it uses Euler's totient `(p-1)*(q-1)` in both `3.9.1` and `4.0.0`).
+- Fixed legacy raw-text `parseAesKey` fallback to encode with `utf8.encode(trimmed)` (matching `encrypt.Key.fromUtf8`), removed now-redundant `RSAPublicKey`/`RSAPrivateKey` casts in `RsaCryptoService.createKeyPair`, and deterministically wiped temporary `aesKey`/`iv` buffers in `Aes` and `RsaCryptoService.encryptLargeData`/`decryptLargeData`.
+- Added frozen `encrypt 5.0.3` / `pointycastle 3.9.1` compatibility fixture `test/compatibility/golden_vectors/pre_pointycastle4_encrypt5_vectors.json` (150 AES vectors + 4 RSA PEM formats, registered in `pubspec.yaml` `false_secrets`) and `test/compatibility/aes_and_pem_migration_test.dart`; removed `package:encrypt` from all test files.
+- **Consumer note (`qrypt`):** When upgrading to `qrypt_core ^0.5.0`, remove `encrypt: ^5.0.3` from `pubspec.yaml` and update the 5 test files that import `package:encrypt` or access `.bytes` on `parseAesKey(...)` (`aes_hex_validation_test.dart`, `aes_random_iv_regression_test.dart`, `compression_hardening_test.dart`, `aes_key_generator_test.dart`, `ml_kem_pipeline_test.dart`).
+- **Unchanged limitations:** Pure-Dart `RSAEngine` remains unblinded (Step 2 blinding is intentionally deferred); `pointycastle` `PaddedBlockCipherImpl` still throws `RangeError` on 0-byte plaintexts for `CBC`/`CTR`/`SIC` (0-byte `AES-GCM` works cleanly).
+
 ## 0.4.1
 
 - **Hardening & safety:**

@@ -10,7 +10,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:asn1lib/asn1lib.dart';
-import 'package:encrypt/encrypt.dart' hide RSASigner, SecureRandom;
 import 'package:pointycastle/api.dart' hide Signer;
 import 'package:pointycastle/asymmetric/api.dart';
 import 'package:pointycastle/asymmetric/oaep.dart';
@@ -23,7 +22,10 @@ import 'package:pointycastle/signers/pss_signer.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/rsa_key_pair.dart';
+import '../aes/pc_aes_helper.dart';
 import '../core_logger.dart';
+import '../memory_wiper.dart';
+import 'rsa_pem_parser.dart';
 
 /// Stateless pure-Dart RSA cryptographic primitives (OAEP-SHA256 encryption,
 /// hybrid RSA-OAEP+AES large payloads, RSASSA-PSS-SHA256 signing/verification,
@@ -175,8 +177,8 @@ class RsaCryptoService {
     );
 
     final keyPair = keyGen.generateKeyPair();
-    final publicKey = keyPair.publicKey as RSAPublicKey;
-    final privateKey = keyPair.privateKey as RSAPrivateKey;
+    final publicKey = keyPair.publicKey;
+    final privateKey = keyPair.privateKey;
 
     final publicKeyPem = _encodePublicKeyToPem(publicKey);
     final privateKeyPem = _encodePrivateKeyToPem(privateKey);
@@ -193,9 +195,8 @@ class RsaCryptoService {
   /// Validates that a public and private key pair match using OAEP encryption.
   bool validateKeyPair(String publicKeyPem, String privateKeyPem) {
     try {
-      final parser = RSAKeyParser();
-      final publicKey = parser.parse(publicKeyPem) as RSAPublicKey;
-      final privateKey = parser.parse(privateKeyPem) as RSAPrivateKey;
+      final publicKey = parseRsaPemKey(publicKeyPem) as RSAPublicKey;
+      final privateKey = parseRsaPemKey(privateKeyPem) as RSAPrivateKey;
 
       assertMinKeySize(publicKey);
 
@@ -226,8 +227,7 @@ class RsaCryptoService {
     String publicKeyPem,
   ) async {
     try {
-      final parser = RSAKeyParser();
-      final publicKey = parser.parse(publicKeyPem) as RSAPublicKey;
+      final publicKey = parseRsaPemKey(publicKeyPem) as RSAPublicKey;
       assertMinKeySize(publicKey);
 
       final plaintextBytes = utf8.encode(plaintext);
@@ -251,8 +251,7 @@ class RsaCryptoService {
     String privateKeyPem,
   ) async {
     try {
-      final parser = RSAKeyParser();
-      final privateKey = parser.parse(privateKeyPem) as RSAPrivateKey;
+      final privateKey = parseRsaPemKey(privateKeyPem) as RSAPrivateKey;
 
       final encryptedBytes = base64.decode(ciphertext);
 
@@ -275,8 +274,7 @@ class RsaCryptoService {
     String privateKeyPem,
   ) async {
     try {
-      final parser = RSAKeyParser();
-      final privateKey = parser.parse(privateKeyPem) as RSAPrivateKey;
+      final privateKey = parseRsaPemKey(privateKeyPem) as RSAPrivateKey;
 
       final messageBytes = Uint8List.fromList(utf8.encode(message));
 
@@ -307,8 +305,7 @@ class RsaCryptoService {
     String publicKeyPem,
   ) async {
     try {
-      final parser = RSAKeyParser();
-      final publicKey = parser.parse(publicKeyPem) as RSAPublicKey;
+      final publicKey = parseRsaPemKey(publicKeyPem) as RSAPublicKey;
 
       final messageBytes = Uint8List.fromList(utf8.encode(message));
       final signatureBytes = base64.decode(signature);
@@ -336,8 +333,7 @@ class RsaCryptoService {
   /// Gets the key size in bits for a given public key.
   int getKeySize(String publicKeyPem) {
     try {
-      final parser = RSAKeyParser();
-      final publicKey = parser.parse(publicKeyPem) as RSAPublicKey;
+      final publicKey = parseRsaPemKey(publicKeyPem) as RSAPublicKey;
 
       final modulus = publicKey.n;
       return modulus?.bitLength ?? 0;
@@ -354,28 +350,34 @@ class RsaCryptoService {
     String plaintext,
     String publicKeyPem,
   ) async {
+    final aesKey = generateSecureRandomBytes(32);
+    final iv = generateSecureRandomBytes(16);
     try {
-      final aesKey = Key.fromSecureRandom(32);
-      final iv = IV.fromSecureRandom(16);
-
-      final aesEncrypter = Encrypter(AES(aesKey));
-      final encryptedData = aesEncrypter.encrypt(plaintext, iv: iv);
+      final encryptedBytes = encryptPaddedAes(
+        'SIC',
+        Uint8List.fromList(utf8.encode(plaintext)),
+        aesKey,
+        iv,
+      );
 
       final encryptedAESKey = await encryptWithPublicKey(
-        aesKey.base64,
+        base64.encode(aesKey),
         publicKeyPem,
       );
 
       return {
-        'encryptedData': encryptedData.base64,
+        'encryptedData': base64.encode(encryptedBytes),
         'encryptedKey': encryptedAESKey,
-        'iv': iv.base64,
+        'iv': base64.encode(iv),
       };
     } catch (e) {
       if (kQryptDebugMode) {
         qryptLog('Large data encryption error: $e');
       }
       rethrow;
+    } finally {
+      MemoryWiper.wipeBytes(aesKey);
+      MemoryWiper.wipeBytes(iv);
     }
   }
 
@@ -384,25 +386,30 @@ class RsaCryptoService {
     Map<String, String> encryptedPackage,
     String privateKeyPem,
   ) async {
+    Uint8List? aesKey;
+    Uint8List? iv;
     try {
       final aesKeyBase64 = await decryptWithPrivateKey(
         encryptedPackage['encryptedKey']!,
         privateKeyPem,
       );
 
-      final aesKey = Key.fromBase64(aesKeyBase64);
-      final iv = IV.fromBase64(encryptedPackage['iv']!);
-      final encryptedData = Encrypted.fromBase64(
-        encryptedPackage['encryptedData']!,
+      aesKey = Uint8List.fromList(base64.decode(aesKeyBase64));
+      iv = Uint8List.fromList(base64.decode(encryptedPackage['iv']!));
+      final encryptedData = Uint8List.fromList(
+        base64.decode(encryptedPackage['encryptedData']!),
       );
 
-      final aesEncrypter = Encrypter(AES(aesKey));
-      return aesEncrypter.decrypt(encryptedData, iv: iv);
+      final decryptedBytes = decryptPaddedAes('SIC', encryptedData, aesKey, iv);
+      return utf8.decode(decryptedBytes);
     } catch (e) {
       if (kQryptDebugMode) {
         qryptLog('Large data decryption error: $e');
       }
       rethrow;
+    } finally {
+      if (aesKey != null) MemoryWiper.wipeBytes(aesKey);
+      if (iv != null) MemoryWiper.wipeBytes(iv);
     }
   }
 

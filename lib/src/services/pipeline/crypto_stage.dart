@@ -6,8 +6,6 @@
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
 import 'dart:convert';
-
-import 'package:encrypt/encrypt.dart' as encrypt;
 import 'dart:typed_data';
 
 import '../core_logger.dart';
@@ -47,7 +45,7 @@ class CryptoStage {
         encMethod == EncryptionMethod.aesCtr ||
         encMethod == EncryptionMethod.aesGcm;
 
-    encrypt.Key? useKey;
+    Uint8List? useKey;
     if (isAes) {
       if (!qrypt.useCustomKey ||
           qrypt.customKey.isEmpty ||
@@ -250,7 +248,7 @@ class CryptoStage {
       }
     } finally {
       if (useKey != null) {
-        MemoryWiper.wipeBytes(useKey.bytes);
+        MemoryWiper.wipeBytes(useKey);
       }
     }
   }
@@ -559,7 +557,7 @@ class CryptoStage {
           decryptKey,
         );
       } finally {
-        MemoryWiper.wipeBytes(decryptKey.bytes);
+        MemoryWiper.wipeBytes(decryptKey);
       }
 
       if (decryptedData != null) {
@@ -602,7 +600,7 @@ class CryptoStage {
                 candidateKey,
               );
             } finally {
-              MemoryWiper.wipeBytes(candidateKey.bytes);
+              MemoryWiper.wipeBytes(candidateKey);
             }
             if (decryptedData != null) {
               qrypt.deCompressedText = decryptedData;
@@ -640,7 +638,7 @@ class CryptoStage {
             customEncryptKey,
           );
         } finally {
-          MemoryWiper.wipeBytes(customEncryptKey.bytes);
+          MemoryWiper.wipeBytes(customEncryptKey);
         }
 
         if (decryptedData != null) {
@@ -682,7 +680,7 @@ class CryptoStage {
     EncryptionMethod method,
     String ciphertext,
     String iv,
-    encrypt.Key key,
+    Uint8List key,
   ) {
     try {
       if (kQryptDebugMode) {

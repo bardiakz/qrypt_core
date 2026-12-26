@@ -305,7 +305,7 @@ void main() {
         for (final len in [16, 24, 32]) {
           final generated = generateRandomAesKey(length: len);
           expect(validateAesKey(generated), isNull);
-          expect(parseAesKey(generated).bytes.length, equals(len));
+          expect(parseAesKey(generated).length, equals(len));
           expect(
             AESKey(
               id: 'k$len',

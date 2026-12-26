@@ -5,8 +5,8 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
+import 'dart:convert';
 import 'dart:typed_data';
-import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:test/test.dart';
 import 'package:qrypt_core/qrypt_core.dart';
 
@@ -67,7 +67,9 @@ void main() {
     test(
       'decryptAesCbc throws FormatException on odd-length ciphertext or IV',
       () {
-        final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
+        final key = Uint8List.fromList(
+          utf8.encode('12345678901234567890123456789012'),
+        );
         const validIv =
             '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
 
@@ -88,7 +90,9 @@ void main() {
     test(
       'decryptAesCtr throws FormatException on odd-length ciphertext or IV',
       () {
-        final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
+        final key = Uint8List.fromList(
+          utf8.encode('12345678901234567890123456789012'),
+        );
         const validIv =
             '000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f';
 
@@ -107,7 +111,9 @@ void main() {
     );
 
     test('decryptAesGcm gracefully returns null on odd-length inputs', () {
-      final key = encrypt.Key.fromUtf8('12345678901234567890123456789012');
+      final key = Uint8List.fromList(
+        utf8.encode('12345678901234567890123456789012'),
+      );
       const validIv = '000102030405060708090a0b';
 
       expect(Aes.decryptAesGcm('abc', validIv, key), isNull);

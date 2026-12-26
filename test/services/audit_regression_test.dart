@@ -5,6 +5,8 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
+import 'dart:typed_data';
+
 import 'package:qrypt_core/qrypt_core.dart';
 import 'package:test/test.dart';
 
@@ -17,6 +19,21 @@ class _EmptyMlDsaPromptDelegate extends HeadlessPipelinePromptDelegate {
     required String title,
     required String message,
   }) async => '';
+}
+
+class _AesKeyPromptDelegate extends HeadlessPipelinePromptDelegate {
+  _AesKeyPromptDelegate(this._key);
+  final String? _key;
+  int promptCount = 0;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<String?> promptAesKey() async {
+    promptCount++;
+    return _key;
+  }
 }
 
 void main() {
@@ -350,6 +367,114 @@ void main() {
         );
         expect(logs.any((m) => m.startsWith('tag is ')), isTrue);
         expect(logs.any((m) => m.contains('tag removed text')), isFalse);
+      },
+    );
+
+    test(
+      'InputHandler !useTag path honors delegate prompts and missing-key fail-closed behavior',
+      () async {
+        final handler = InputHandler();
+        final aesKey = generateRandomAesKey(length: 32);
+        final enc = await handler.handleProcess(
+          Qrypt.withTag(
+              text: 'untagged delegate test',
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              compression: CompressionMethod.gZip,
+              sign: SignMethod.none,
+              useTag: false,
+            )
+            ..customKey = aesKey
+            ..useCustomKey = true,
+        );
+
+        // Unavailable delegate with no key fails closed.
+        await expectLater(
+          () => handler.handleDeProcessWithDelegate(
+            Qrypt.withTag(
+              text: enc.text,
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              compression: CompressionMethod.gZip,
+              sign: SignMethod.none,
+              useTag: false,
+            ),
+            false,
+            promptDelegate: const HeadlessPipelinePromptDelegate(),
+          ),
+          throwsA(isA<MissingKeyException>()),
+        );
+
+        // Unavailable delegate with pre-supplied key succeeds.
+        final preSupplied = await handler.handleDeProcessWithDelegate(
+          Qrypt.withTag(
+              text: enc.text,
+              encryption: EncryptionMethod.aesGcm,
+              obfuscation: ObfuscationMethod.en2v2,
+              compression: CompressionMethod.gZip,
+              sign: SignMethod.none,
+              useTag: false,
+            )
+            ..customKey = aesKey
+            ..useCustomKey = true,
+          false,
+          promptDelegate: const HeadlessPipelinePromptDelegate(),
+        );
+        expect(preSupplied.text, equals('untagged delegate test'));
+
+        // Available delegate prompts for key and decrypts cleanly.
+        final promptDelegate = _AesKeyPromptDelegate(aesKey);
+        final prompted = await handler.handleDeProcessWithDelegate(
+          Qrypt.withTag(
+            text: enc.text,
+            encryption: EncryptionMethod.aesGcm,
+            obfuscation: ObfuscationMethod.en2v2,
+            compression: CompressionMethod.gZip,
+            sign: SignMethod.none,
+            useTag: false,
+          ),
+          false,
+          promptDelegate: promptDelegate,
+        );
+        expect(prompted.text, equals('untagged delegate test'));
+        expect(promptDelegate.promptCount, equals(1));
+      },
+    );
+
+    test(
+      'CompressionStage.decompress preserves non-UTF-8 bytes only when compression is none',
+      () {
+        const stage = CompressionStage();
+        final invalidUtf8 = Uint8List.fromList([0xFF, 0xFE, 0x80]);
+
+        final uncompressed = Qrypt(
+          text: '',
+          encryption: EncryptionMethod.none,
+          obfuscation: ObfuscationMethod.none,
+          compression: CompressionMethod.none,
+          sign: SignMethod.none,
+        )..deCompressedText = invalidUtf8;
+        final res = stage.decompress(uncompressed);
+        expect(res.text, isEmpty);
+        expect(res.deCompressedText, equals(invalidUtf8));
+
+        final compressed = Qrypt(
+          text: '',
+          encryption: EncryptionMethod.none,
+          obfuscation: ObfuscationMethod.none,
+          compression: CompressionMethod.gZip,
+          sign: SignMethod.none,
+        )..deCompressedText = Compression.gZipCompress(invalidUtf8);
+        expect(
+          () => stage.decompress(compressed),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('not valid UTF-8'),
+            ),
+          ),
+        );
       },
     );
   });

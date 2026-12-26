@@ -1,0 +1,98 @@
+name: Release
+
+'on':
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Verify & Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
+
+      - name: Verify tag matches pubspec.yaml and extract release notes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", tag):
+              sys.exit(f"Tag '{tag}' is not a valid v-prefixed SemVer tag.")
+          version = tag[1:]
+
+          pubspec = Path("pubspec.yaml").read_text(encoding="utf-8")
+          pub_match = re.search(r"^version:\s*(\S+)\s*$", pubspec, flags=re.M)
+          if not pub_match:
+              sys.exit("Could not find version field in pubspec.yaml.")
+          if pub_match.group(1) != version:
+              sys.exit(
+                  f"Tag '{tag}' does not match pubspec.yaml version '{pub_match.group(1)}'."
+              )
+
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          note_match = re.search(
+              rf"^##\s+{re.escape(version)}(?:\s|$)[^\n]*\n(.*?)(?=^##\s+|\Z)",
+              changelog,
+              flags=re.M | re.S,
+          )
+          if not note_match or not note_match.group(1).strip():
+              sys.exit(f"Missing non-empty CHANGELOG.md section for version {version}.")
+
+          Path(os.environ["RUNNER_TEMP"], "release_notes.md").write_text(
+              note_match.group(1).strip() + "\n",
+              encoding="utf-8",
+          )
+          print(f"Verified tag {tag} and extracted release notes for {version}.")
+          PY
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze
+
+      - name: Validate slot pools
+        run: python3 tool/slot_pools.py --check
+
+      - name: Run pure-Dart tests
+        run: dart test --exclude-tags native
+
+      - name: Verify Web compilation (dart2js)
+        shell: bash
+        run: dart compile js -o "$RUNNER_TEMP/qrypt_core_example.js" example/qrypt_core_example.dart
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          flags=(--verify-tag --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release_notes.md")
+          if [[ "${RELEASE_TAG%%+*}" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "${flags[@]}"

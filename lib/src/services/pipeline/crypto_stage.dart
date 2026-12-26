@@ -139,6 +139,7 @@ class CryptoStage {
             if (kQryptDebugMode) {
               qryptLog('RSA encryption failed: $e');
             }
+            if (e is FormatException || e is MissingKeyException) rethrow;
             throw Exception('RSA encryption failed: $e');
           }
 
@@ -196,6 +197,7 @@ class CryptoStage {
             if (kQryptDebugMode) {
               qryptLog('RSA+Sign encryption failed: $e');
             }
+            if (e is FormatException || e is MissingKeyException) rethrow;
             throw Exception('RSA+Sign encryption failed: $e');
           }
 
@@ -324,6 +326,7 @@ class CryptoStage {
           if (kQryptDebugMode) {
             qryptLog('RSA decryption failed: $e');
           }
+          if (e is FormatException || e is MissingKeyException) rethrow;
           throw Exception('RSA decryption failed: $e');
         }
 
@@ -422,6 +425,9 @@ class CryptoStage {
           if (kQryptDebugMode) {
             qryptLog('RSA+Sign decryption failed: $e');
           }
+          if (e is MissingKeyException) rethrow;
+          // Preserve 'RSA+Sign decryption failed' message prefix expected by
+          // existing consumers for verification/format failures.
           throw Exception('RSA+Sign decryption failed: $e');
         }
 
@@ -498,6 +504,7 @@ class CryptoStage {
           if (kQryptDebugMode) {
             qryptLog('ML-KEM decapsulation failed: $e');
           }
+          if (e is FormatException || e is MissingKeyException) rethrow;
           throw Exception('ML-KEM decapsulation failed: $e');
         }
     }

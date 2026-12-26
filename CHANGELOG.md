@@ -1,3 +1,19 @@
+## 0.5.1
+
+- **Hardening & safety:**
+  - Removed debug-mode CWD fallback and bare relative `'liboqs-0.17.0'` fallback from `Compression.setNativeLibPaths` and `OqsLoader.initialize` (keeping `FLUTTER_TEST` fallback for Flutter test suites).
+  - Made `TagManager.updateCustomTags` atomic per profile for both `v2_map` and `slot_seed` profiles: any intra- or cross-profile tag clash logs once and skips the entire profile instead of leaving partial registrations.
+  - Replaced the in-band `'BINARY_DATA_PLACEHOLDER'` sentinel with `Qrypt.hasVerifiedBinaryPayload` (cleared on consume in `CryptoStage.decryptPayload` and in `MemoryWiper.wipeQrypt`).
+  - Restricted `CompressionStage.decompress` raw non-UTF-8 byte preservation to `CompressionMethod.none && EncryptionMethod.none`, throwing `FormatException` for invalid UTF-8 in encrypted text-mode decryption.
+  - Documented `RsaCryptoService.assertMinKeySize` policy (`minKeyBits` is intentionally enforced on key generation, validation, and encryption, not on decrypt/sign/verify for manually imported legacy keys).
+  - Validated `v: 1` maps via `ObfuscationService.validateV2Map` in `CustomObfuscationProfile.fromShareJson` (throwing `FormatException`), and preserved invalid stored `v2_map` records verbatim as `UnsupportedCustomPayload` in `fromStorageJson` (matching `slot_seed`).
+  - Rejected embedded whitespace inside 24- and 44-character Base64 AES key candidates in `decodeFormattedAesKeyBytes`.
+  - Aligned `InputHandler.handleDeProcessWithDelegate`'s `!useTag` branch with `useTag: true` key resolution and interactive-host checks (still bypassed for `HeadlessPipelinePromptDelegate`), and wrapped `base64Decode` errors for prompted ML-DSA verification keys in a clear `FormatException`.
+  - Gated remaining release-mode `qryptLog` calls in `Aes.decryptAesGcm` and `KemCryptoService` behind `kQryptDebugMode`, removed raw `$e` from `SignatureStage.verify`'s `showStatusMessage`, and preserved typed `FormatException` / `MissingKeyException` in `SignatureStage.verify` and `CryptoStage` (retaining the `RSA+Sign decryption failed:` wrapper message prefix for consumer compatibility).
+- **CI & packaging:**
+  - Fixed Windows `native-test` CI extraction to use `pwsh` `Expand-Archive` for `liboqs` `.zip` archives and relative paths inside `$RUNNER_TEMP` for `tar -xzf`.
+  - Added `/test/compatibility/aes_and_pem_migration_test.dart` to `pubspec.yaml` `false_secrets`.
+
 ## 0.5.0
 
 - **BREAKING:** Removed `package:encrypt` (`^5.0.3`) and upgraded `pointycastle` from `^3.9.1` to `^4.0.0`.

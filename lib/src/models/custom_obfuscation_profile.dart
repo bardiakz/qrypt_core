@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 
 import '../resources/obfuscation/slot_pools.dart';
 import '../resources/obfuscation/v2_map_pools.dart';
+import '../services/obfuscation/obfuscation_service.dart';
 import '../services/obfuscation/v2_map_generator.dart';
 
 /// Discriminated payload union stored inside a [CustomObfuscationProfile].
@@ -215,6 +216,13 @@ class CustomObfuscationProfile {
         map[V2MapGenerator.symbols[i]] = val;
       }
 
+      final problems = ObfuscationService.validateV2Map(map);
+      if (problems.isNotEmpty) {
+        throw FormatException(
+          'Invalid v2 obfuscation map: ${problems.join('; ')}',
+        );
+      }
+
       return CustomObfuscationProfile(
         id: id,
         name: name,
@@ -328,6 +336,18 @@ class CustomObfuscationProfile {
             return null; // Structurally incomplete
           }
           parsedMap[s] = val;
+        }
+
+        final problems = ObfuscationService.validateV2Map(parsedMap);
+        if (problems.isNotEmpty) {
+          return _unsupported(
+            id,
+            name,
+            createdAt,
+            'v2_map',
+            json,
+            'Invalid v2 obfuscation map: ${problems.join('; ')}',
+          );
         }
 
         final poolsVersion = (json['poolsVersion'] as int?) ?? kV2PoolsVersion;

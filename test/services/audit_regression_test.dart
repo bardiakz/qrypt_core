@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:qrypt_core/qrypt_core.dart';
+import 'package:qrypt_core/src/services/aes/aes_key_codec.dart';
 import 'package:test/test.dart';
 
 class _EmptyMlDsaPromptDelegate extends HeadlessPipelinePromptDelegate {
@@ -646,6 +647,61 @@ void main() {
         dec.hasVerifiedBinaryPayload = true;
         MemoryWiper.wipeQrypt(dec);
         expect(dec.hasVerifiedBinaryPayload, isFalse);
+      },
+    );
+
+    test(
+      'CustomObfuscationProfile validates v2 maps on share import and preserves invalid stored v2 maps as unsupported',
+      () {
+        final badValues = List<String>.filled(
+          V2MapGenerator.symbols.length,
+          'dup',
+        );
+        expect(
+          () => CustomObfuscationProfile.fromShareJson({
+            'v': 1,
+            'n': 'Bad Shared Map',
+            'm': badValues,
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('Invalid v2 obfuscation map'),
+            ),
+          ),
+        );
+
+        final badStorageJson = {
+          'id': 'bad-v2-stored',
+          'kind': 'v2_map',
+          'name': 'Legacy Invalid Map',
+          'map': {for (final sym in V2MapGenerator.symbols) sym: 'dup'},
+        };
+        final preserved = CustomObfuscationProfile.fromStorageJson(
+          badStorageJson,
+        );
+        expect(preserved, isNotNull);
+        expect(preserved!.isSupported, isFalse);
+        expect(preserved.payload, isA<UnsupportedCustomPayload>());
+        expect(preserved.toStorageJson(), equals(badStorageJson));
+      },
+    );
+
+    test(
+      'decodeFormattedAesKeyBytes rejects Base64 candidates containing embedded whitespace',
+      () {
+        final valid24 = generateRandomAesKey(length: 16);
+        final valid44 = generateRandomAesKey(length: 32);
+        expect(decodeFormattedAesKeyBytes(valid24), hasLength(16));
+        expect(decodeFormattedAesKeyBytes(valid44), hasLength(32));
+
+        final ws24 = '${valid24.substring(0, 10)} ${valid24.substring(11)}';
+        final ws44 = '${valid44.substring(0, 10)}\n${valid44.substring(11)}';
+        expect(ws24.length, equals(24));
+        expect(ws44.length, equals(44));
+        expect(decodeFormattedAesKeyBytes(ws24), isNull);
+        expect(decodeFormattedAesKeyBytes(ws44), isNull);
       },
     );
   });

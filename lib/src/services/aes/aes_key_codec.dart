@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 final RegExp _hex48Pattern = RegExp(r'^[0-9a-fA-F]{48}$');
 final RegExp _hex64Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
+final RegExp _whitespacePattern = RegExp(r'\s');
 
 /// Decodes a trimmed AES key string if it matches one of Qrypt's encoded key
 /// formats:
@@ -21,7 +22,9 @@ final RegExp _hex64Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
 /// Returns `null` when [trimmed] does not match any encoded format (callers
 /// treat it as a legacy raw UTF-8 key).
 Uint8List? decodeFormattedAesKeyBytes(String trimmed) {
-  if (trimmed.length == 24 && trimmed.endsWith('==')) {
+  if (trimmed.length == 24 &&
+      trimmed.endsWith('==') &&
+      !_whitespacePattern.hasMatch(trimmed)) {
     try {
       final bytes = base64.decode(trimmed);
       if (bytes.length == 16) return Uint8List.fromList(bytes);
@@ -37,7 +40,7 @@ Uint8List? decodeFormattedAesKeyBytes(String trimmed) {
       );
     } catch (_) {}
   }
-  if (trimmed.length == 44) {
+  if (trimmed.length == 44 && !_whitespacePattern.hasMatch(trimmed)) {
     try {
       final bytes = base64.decode(trimmed);
       if (bytes.length == 32) return Uint8List.fromList(bytes);

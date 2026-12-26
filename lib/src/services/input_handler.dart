@@ -174,13 +174,14 @@ class InputHandler {
 
     if (!useTag) {
       qrypt = handleDeObfs(qrypt);
+      await _resolveVerificationKeyIfNeeded(qrypt, delegate);
+      _ensureInteractiveHostAvailable(delegate);
       if (qrypt.getSignMethod() != SignMethod.none) {
         qrypt = await handleVerifyWithDelegate(qrypt, delegate);
       }
-      final decryptDelegate = (delegate != null && delegate.isAvailable)
-          ? delegate
-          : null;
-      qrypt = await handleDecryptWithDelegate(qrypt, decryptDelegate);
+      await _resolveDecryptionKeyIfNeeded(qrypt, delegate);
+      _ensureInteractiveHostAvailable(delegate);
+      qrypt = await handleDecryptWithDelegate(qrypt, delegate);
       qrypt = handleDeCompression(qrypt);
       return qrypt;
     }
@@ -350,7 +351,11 @@ class InputHandler {
         if (dsaSenderPublicKey == null || dsaSenderPublicKey.isEmpty) {
           throw Exception('Decryption cancelled: No key pair selected');
         }
-        qrypt.dsaVerifyPublicKey = base64Decode(dsaSenderPublicKey);
+        try {
+          qrypt.dsaVerifyPublicKey = base64Decode(dsaSenderPublicKey);
+        } on FormatException {
+          throw const FormatException('Invalid Base64 ML-DSA public key.');
+        }
       }
     }
   }

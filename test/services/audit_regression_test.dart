@@ -12,6 +12,9 @@ import 'package:qrypt_core/src/services/aes/aes_key_codec.dart';
 import 'package:test/test.dart';
 
 class _EmptyMlDsaPromptDelegate extends HeadlessPipelinePromptDelegate {
+  _EmptyMlDsaPromptDelegate([this._response = '']);
+  final String _response;
+
   @override
   bool get isAvailable => true;
 
@@ -19,7 +22,7 @@ class _EmptyMlDsaPromptDelegate extends HeadlessPipelinePromptDelegate {
   Future<String?> promptMlDsaVerifyPublicKey({
     required String title,
     required String message,
-  }) async => '';
+  }) async => _response;
 }
 
 class _AesKeyPromptDelegate extends HeadlessPipelinePromptDelegate {
@@ -702,6 +705,38 @@ void main() {
         expect(ws44.length, equals(44));
         expect(decodeFormattedAesKeyBytes(ws24), isNull);
         expect(decodeFormattedAesKeyBytes(ws44), isNull);
+      },
+    );
+
+    test(
+      'InputHandler wraps invalid Base64 ML-DSA key returned from prompt',
+      () async {
+        final handler = InputHandler();
+        final q = Qrypt.autoDecrypt(
+          text: ObfuscationService.encodeTagPrefix(
+            ObfuscationMethod.none,
+            TagManager.tagHashFor(
+              CompressionMethod.none,
+              EncryptionMethod.none,
+              SignMethod.mlDsa,
+              ObfuscationMethod.none,
+            ),
+          ),
+        );
+        await expectLater(
+          () => handler.handleDeProcessWithDelegate(
+            q,
+            true,
+            promptDelegate: _EmptyMlDsaPromptDelegate('!!!not-base64!!!'),
+          ),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('Invalid Base64 ML-DSA public key'),
+            ),
+          ),
+        );
       },
     );
   });

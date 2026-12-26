@@ -208,12 +208,13 @@ class SignatureStage {
           _restoreVerifiedMessage(qrypt, base64Decode(messageToVerify));
         } catch (e) {
           promptDelegate?.showStatusMessage(
-            'Error during RSA verification: $e',
+            'RSA signature verification failed.',
             isError: true,
           );
           if (kQryptDebugMode) {
             qryptLog('Error during RSA verification: $e');
           }
+          if (e is FormatException) rethrow;
           throw Exception('RSA verification failed: $e');
         }
 
@@ -284,12 +285,13 @@ class SignatureStage {
           _restoreVerifiedMessage(qrypt, originalMessage);
         } catch (e) {
           promptDelegate?.showStatusMessage(
-            'Error during DSA verification: $e',
+            'DSA signature verification failed.',
             isError: true,
           );
           if (kQryptDebugMode) {
             qryptLog('Error during DSA verification: $e');
           }
+          if (e is FormatException) rethrow;
           throw Exception('DSA verification failed: $e');
         } finally {
           dsa?.dispose();

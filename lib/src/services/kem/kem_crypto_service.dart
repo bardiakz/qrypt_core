@@ -116,7 +116,9 @@ class KemCryptoService {
         MemoryWiper.wipeBytes(decapsulatedSecret);
       }
     } catch (e) {
-      qryptLog('Key validation error: $e');
+      if (kQryptDebugMode) {
+        qryptLog('Key validation error: $e');
+      }
       return false;
     } finally {
       if (needsDispose) {
@@ -151,7 +153,9 @@ class KemCryptoService {
     try {
       return kemInstance.encapsulate(publicKey);
     } catch (e) {
-      qryptLog('Encapsulation error: $e');
+      if (kQryptDebugMode) {
+        qryptLog('Encapsulation error: $e');
+      }
       rethrow;
     } finally {
       if (needsDispose) {
@@ -193,7 +197,9 @@ class KemCryptoService {
     try {
       return kemInstance.decapsulate(ciphertext, secretKey);
     } catch (e) {
-      qryptLog('Decapsulation error: $e');
+      if (kQryptDebugMode) {
+        qryptLog('Decapsulation error: $e');
+      }
       rethrow;
     } finally {
       if (needsDispose) {

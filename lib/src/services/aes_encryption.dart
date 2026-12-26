@@ -83,7 +83,9 @@ class Aes extends Encryption {
       final ivBytes = _fromHex(hexIV);
       return decryptAesGcmBytes(encryptedBytes, key, ivBytes);
     } catch (e) {
-      qryptLog('GCM decryption failed: $e');
+      if (kQryptDebugMode) {
+        qryptLog('GCM decryption failed: $e');
+      }
       return null;
     }
   }

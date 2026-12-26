@@ -147,11 +147,13 @@ class CustomObfuscationProfile {
     final UnsupportedCustomPayload p => 'unsupported:${jsonEncode(p.rawJson)}',
   };
 
-  /// Sanitize profile name: trim, remove control characters, clamp to 50 chars.
+  /// Sanitize profile name: trim, remove control & BiDi override/isolate
+  /// characters (preserving Persian ZWNJ U+200C), clamp to 50 chars.
   static String sanitizeName(String? raw) {
     if (raw == null) return 'Custom Map';
     final cleaned = raw
-        .replaceAll(RegExp(r'[\r\n\t]'), ' ')
+        .replaceAll(RegExp(r'[\u200B\u202A-\u202E\u2066-\u2069\uFEFF]'), '')
+        .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (cleaned.isEmpty) return 'Custom Map';
@@ -306,7 +308,7 @@ class CustomObfuscationProfile {
   /// `'kind'` and preserving unknown/future/corrupt `slot_seed` or unknown
   /// `'kind'` records as [UnsupportedCustomPayload].
   static CustomObfuscationProfile? fromStorageJson(Map<String, dynamic> json) {
-    final id = (json['id'] as String?) ?? const Uuid().v4();
+    final id = json['id'] is String ? json['id'] as String : const Uuid().v4();
     final rawName = json['name'];
     final name = sanitizeName(rawName is String ? rawName : null);
     final createdAt = json['createdAt'] is String

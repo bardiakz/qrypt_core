@@ -15,7 +15,11 @@ import 'package:es_compression/zstd.dart';
 import 'package:archive/archive.dart' show GZipEncoder;
 import 'package:path/path.dart' as path;
 
+import 'compression_types.dart';
 import 'core_logger.dart';
+import 'executable_dir_io.dart';
+
+export 'compression_types.dart';
 
 class Compression {
   /// Default expansion ceiling for clipboard/text-fed payloads (25 MB).
@@ -32,6 +36,9 @@ class Compression {
     List<int> compressedData, {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
+    if (maxBytes < 0) {
+      throw DecompressionBombException(maxBytes, 0);
+    }
     if (compressedData.isEmpty) return <int>[];
     return _decodeBounded(gzip.decoder, compressedData, maxBytes: maxBytes);
   }
@@ -45,6 +52,9 @@ class Compression {
     List<int> compressedData, {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
+    if (maxBytes < 0) {
+      throw DecompressionBombException(maxBytes, 0);
+    }
     if (compressedData.isEmpty) return <int>[];
     return _decodeBounded(
       Lz4Codec().decoder,
@@ -62,6 +72,9 @@ class Compression {
     List<int> compressedData, {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
+    if (maxBytes < 0) {
+      throw DecompressionBombException(maxBytes, 0);
+    }
     if (compressedData.isEmpty) return <int>[];
     return _decodeBounded(
       BrotliCodec().decoder,
@@ -79,6 +92,9 @@ class Compression {
     List<int> compressedData, {
     int maxBytes = defaultMaxDecompressedBytes,
   }) {
+    if (maxBytes < 0) {
+      throw DecompressionBombException(maxBytes, 0);
+    }
     if (compressedData.isEmpty) return <int>[];
     return _decodeBounded(
       ZstdCodec().decoder,
@@ -116,10 +132,7 @@ class Compression {
     }
   }
 
-  static String getExecutableDir() {
-    final execPath = Platform.resolvedExecutable;
-    return File(execPath).parent.path;
-  }
+  static String getExecutableDir() => resolveExecutableDir();
 
   static List<String> _expectedNativeLibsForPlatform({
     required bool isWindows,
@@ -256,54 +269,4 @@ class Compression {
     trySetLibraryPath('Brotli', () => BrotliCodec.libraryPath = brotliPath);
     trySetLibraryPath('Zstd', () => ZstdCodec.libraryPath = zstdPath);
   }
-}
-
-class DecompressionBombException implements Exception {
-  final int maxBytes;
-  final int currentBytes;
-  const DecompressionBombException(this.maxBytes, this.currentBytes);
-
-  @override
-  String toString() =>
-      'DecompressionBombException: Exceeded maximum allowed uncompressed size of $maxBytes bytes (encountered $currentBytes bytes)';
-}
-
-class BoundedByteSink extends ByteConversionSinkBase {
-  final int maxBytes;
-  final BytesBuilder _builder = BytesBuilder();
-  int _totalBytes = 0;
-
-  BoundedByteSink({required this.maxBytes});
-
-  @override
-  void add(List<int> chunk) {
-    _checkLimit(chunk.length);
-    _builder.add(chunk);
-  }
-
-  @override
-  void addSlice(List<int> chunk, int start, int end, bool isLast) {
-    RangeError.checkValidRange(start, end, chunk.length);
-    final sliceLen = end - start;
-    _checkLimit(sliceLen);
-    if (chunk is Uint8List) {
-      _builder.add(
-        Uint8List.view(chunk.buffer, chunk.offsetInBytes + start, sliceLen),
-      );
-    } else {
-      _builder.add(chunk.sublist(start, end));
-    }
-  }
-
-  void _checkLimit(int incoming) {
-    _totalBytes += incoming;
-    if (_totalBytes > maxBytes) {
-      throw DecompressionBombException(maxBytes, _totalBytes);
-    }
-  }
-
-  @override
-  void close() {}
-
-  Uint8List takeBytes() => _builder.takeBytes();
 }

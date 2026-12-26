@@ -7,6 +7,8 @@
 
 import 'dart:convert';
 
+import '../services/aes/aes_key_codec.dart';
+
 class AESKey {
   final String id;
   final String name;
@@ -35,26 +37,8 @@ class AESKey {
   /// as 24 bytes, and 44-char Base64 / 64-char Hex as 32 bytes)
   int get byteLength {
     final trimmed = key.trim();
-    if (trimmed.length == 24 && trimmed.endsWith('==')) {
-      try {
-        final decoded = base64.decode(trimmed);
-        if (decoded.length == 16) return 16;
-      } catch (_) {}
-    }
-    if (trimmed.length == 48 &&
-        RegExp(r'^[0-9a-fA-F]{48}$').hasMatch(trimmed)) {
-      return 24;
-    }
-    if (trimmed.length == 44) {
-      try {
-        final decoded = base64.decode(trimmed);
-        if (decoded.length == 32) return 32;
-      } catch (_) {}
-    }
-    if (trimmed.length == 64 &&
-        RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(trimmed)) {
-      return 32;
-    }
+    final formatted = decodeFormattedAesKeyBytes(trimmed);
+    if (formatted != null) return formatted.length;
     return utf8.encode(trimmed).length;
   }
 

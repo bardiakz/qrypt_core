@@ -202,7 +202,7 @@ class SignatureStage {
             'RSA signature verification successful ✓',
           );
           if (kQryptDebugMode) {
-            print('RSA signature verification successful ✓');
+            qryptLog('RSA signature verification successful ✓');
           }
 
           _restoreVerifiedMessage(qrypt, base64Decode(messageToVerify));
@@ -212,7 +212,7 @@ class SignatureStage {
             isError: true,
           );
           if (kQryptDebugMode) {
-            print('Error during RSA verification: $e');
+            qryptLog('Error during RSA verification: $e');
           }
           throw Exception('RSA verification failed: $e');
         }
@@ -249,10 +249,18 @@ class SignatureStage {
           );
 
           final Map<String, dynamic> signedPackage = jsonDecode(packageJson);
+          if (signedPackage['message'] is! String ||
+              signedPackage['signature'] is! String) {
+            throw const FormatException(
+              'Malformed signed package: missing or invalid message or signature.',
+            );
+          }
           final Uint8List originalMessage = base64Decode(
-            signedPackage['message'],
+            signedPackage['message'] as String,
           );
-          final Uint8List signature = base64Decode(signedPackage['signature']);
+          final Uint8List signature = base64Decode(
+            signedPackage['signature'] as String,
+          );
 
           final bool isValid = dsa.verifySignature(
             originalMessage,
@@ -270,7 +278,7 @@ class SignatureStage {
             'DSA signature verification successful ✓',
           );
           if (kQryptDebugMode) {
-            print('DSA signature verification successful ✓');
+            qryptLog('DSA signature verification successful ✓');
           }
 
           _restoreVerifiedMessage(qrypt, originalMessage);
@@ -280,7 +288,7 @@ class SignatureStage {
             isError: true,
           );
           if (kQryptDebugMode) {
-            print('Error during DSA verification: $e');
+            qryptLog('Error during DSA verification: $e');
           }
           throw Exception('DSA verification failed: $e');
         } finally {

@@ -247,6 +247,12 @@ class TagManager {
           } else if (sTok.length == textTokens.length &&
               _isTokenPrefix(sTok, textTokens)) {
             out.add((textTag, slotEntry.displayTag));
+          } else if (slotEntry.displayTag.startsWith(textTag) &&
+              slotEntry.displayTag.length > textTag.length) {
+            out.add((textTag, slotEntry.displayTag));
+          } else if (textTag.startsWith(slotEntry.displayTag) &&
+              textTag.length > slotEntry.displayTag.length) {
+            out.add((slotEntry.displayTag, textTag));
           }
         }
       }
@@ -390,6 +396,11 @@ class TagManager {
         if (_byTag.containsKey(tag)) {
           return 'Tag "$tag" collides with a built-in method tag';
         }
+        for (final existing in _longestFirst) {
+          if (tag.startsWith(existing) || existing.startsWith(tag)) {
+            return 'Tag "$tag" conflicts with built-in text tag "$existing"';
+          }
+        }
       }
       for (final entry in _customByTag.entries) {
         final existingProfile = entry.value.profile;
@@ -402,8 +413,21 @@ class TagManager {
               '"${existingProfile.name}"';
         }
       }
-      // Also check normalized token-prefix conflicts against built-in and
-      // custom slot tags (mirroring the slot-seed branch below).
+      for (final existing in _customLongestFirst) {
+        final existingProfile = _customByTag[existing]!.profile;
+        if (excludeProfileId != null &&
+            existingProfile.id == excludeProfileId) {
+          continue;
+        }
+        for (final tag in newTags.keys) {
+          if (tag.startsWith(existing) || existing.startsWith(tag)) {
+            return 'Tag "$tag" conflicts with custom profile '
+                '"${existingProfile.name}"';
+          }
+        }
+      }
+      // Also check normalized token-prefix and raw prefix conflicts against
+      // built-in and custom slot tags (mirroring the slot-seed branch below).
       for (final normEntry in _slotByNormAndLen.entries) {
         final norm = normEntry.key;
         final builtInSlots = [
@@ -411,9 +435,11 @@ class TagManager {
         ];
         for (final tag in newTags.keys) {
           final textTokens = _tokenizeAll(norm, tag);
-          if (textTokens.isEmpty) continue;
           for (final slot in builtInSlots) {
-            if (_tokensConflict(textTokens, slot.normalizedTokens)) {
+            if (slot.displayTag.startsWith(tag) ||
+                tag.startsWith(slot.displayTag) ||
+                (textTokens.isNotEmpty &&
+                    _tokensConflict(textTokens, slot.normalizedTokens))) {
               return 'Tag "$tag" conflicts with built-in tag '
                   '"${slot.displayTag}"';
             }
@@ -427,14 +453,16 @@ class TagManager {
         ];
         for (final tag in newTags.keys) {
           final textTokens = _tokenizeAll(norm, tag);
-          if (textTokens.isEmpty) continue;
           for (final slot in customSlots) {
             final existingProfile = slot.payload.profile;
             if (excludeProfileId != null &&
                 existingProfile.id == excludeProfileId) {
               continue;
             }
-            if (_tokensConflict(textTokens, slot.normalizedTokens)) {
+            if (slot.displayTag.startsWith(tag) ||
+                tag.startsWith(slot.displayTag) ||
+                (textTokens.isNotEmpty &&
+                    _tokensConflict(textTokens, slot.normalizedTokens))) {
               return 'Tag "$tag" conflicts with custom profile '
                   '"${existingProfile.name}"';
             }
@@ -470,6 +498,8 @@ class TagManager {
       final textTokens = _tokenizeAll(norm, textTag);
       for (final cand in candidateEntries) {
         if (textTag == cand.displayTag ||
+            cand.displayTag.startsWith(textTag) ||
+            textTag.startsWith(cand.displayTag) ||
             (textTokens.isNotEmpty &&
                 _tokensConflict(cand.tokens, textTokens))) {
           return 'Tag "${cand.displayTag}" conflicts with built-in text tag '
@@ -501,6 +531,8 @@ class TagManager {
       final textTokens = _tokenizeAll(norm, textTag);
       for (final cand in candidateEntries) {
         if (textTag == cand.displayTag ||
+            cand.displayTag.startsWith(textTag) ||
+            textTag.startsWith(cand.displayTag) ||
             (textTokens.isNotEmpty &&
                 _tokensConflict(cand.tokens, textTokens))) {
           return 'Tag "${cand.displayTag}" conflicts with custom profile '
@@ -525,19 +557,26 @@ class TagManager {
       if (!profile.isSupported) continue;
 
       if (profile.isV2Map) {
-        final codec = ObfuscationService.buildV2Codec(profile.map);
-        for (final item in _customRawHashes) {
-          final tag = codec.encode(item.rawHash);
-          if (!_customByTag.containsKey(tag)) {
-            _customByTag[tag] = (methods: item.methods, profile: profile);
-            _rawHashByCustomTextTag[tag] = item.rawHash;
-            textTags.add(tag);
-          } else {
-            qryptLog(
-              'TagManager: custom tag clash for "$tag" in "${profile.name}"; '
-              'keeping first.',
-            );
+        try {
+          final codec = ObfuscationService.buildV2Codec(profile.map);
+          for (final item in _customRawHashes) {
+            final tag = codec.encode(item.rawHash);
+            if (!_customByTag.containsKey(tag)) {
+              _customByTag[tag] = (methods: item.methods, profile: profile);
+              _rawHashByCustomTextTag[tag] = item.rawHash;
+              textTags.add(tag);
+            } else {
+              qryptLog(
+                'TagManager: custom tag clash for "$tag" in "${profile.name}"; '
+                'keeping first.',
+              );
+            }
           }
+        } on Object catch (e) {
+          qryptLog(
+            'TagManager: skipped invalid custom v2 profile '
+            '"${profile.name}": $e',
+          );
         }
         continue;
       }
@@ -646,13 +685,20 @@ class TagManager {
 
     if (profile.isV2Map) {
       final codec = ObfuscationService.buildV2Codec(profile.map);
-      for (final item in _customRawHashes) {
-        final tag = codec.encode(item.rawHash);
-        if (text.startsWith(tag)) {
-          return (
-            rawTagHex: item.rawHash,
-            displayTag: tag,
+      final candidates = [
+        for (final item in _customRawHashes)
+          (
+            rawHash: item.rawHash,
+            tag: codec.encode(item.rawHash),
             methods: item.methods,
+          ),
+      ]..sort((a, b) => b.tag.length.compareTo(a.tag.length));
+      for (final candidate in candidates) {
+        if (text.startsWith(candidate.tag)) {
+          return (
+            rawTagHex: candidate.rawHash,
+            displayTag: candidate.tag,
+            methods: candidate.methods,
             isSlot: false,
           );
         }
@@ -707,16 +753,58 @@ class TagManager {
     return null;
   }
 
+  static bool _isTagWhitespaceCodeUnit(int codeUnit) {
+    if (codeUnit == 0x20 ||
+        codeUnit == 0x09 ||
+        codeUnit == 0x0A ||
+        codeUnit == 0x0D ||
+        codeUnit == 0x0B ||
+        codeUnit == 0x0C) {
+      return true;
+    }
+    if (codeUnit < 0x80 || (codeUnit >= 0xD800 && codeUnit <= 0xDFFF)) {
+      return false;
+    }
+    return _tagWhitespace.hasMatch(String.fromCharCode(codeUnit));
+  }
+
+  /// Scans at most the first [maxTokens] whitespace-separated tokens from
+  /// [text] without stripping/splitting the entire string (equivalent to
+  /// `norm.stripInvisible(text).trim().split(_tagWhitespace).take(maxTokens)`).
   static List<String> _leadingNormalizedTokens(
     obfs.SlotNormalization norm,
     String text,
     int maxTokens,
   ) {
-    final cleaned = norm.stripInvisible(text).trim();
-    if (cleaned.isEmpty || maxTokens <= 0) return const [];
-    final rawTokens = cleaned.split(_tagWhitespace);
-    final limit = rawTokens.length < maxTokens ? rawTokens.length : maxTokens;
-    return [for (var i = 0; i < limit; i++) norm.normalizeToken(rawTokens[i])];
+    if (text.isEmpty || maxTokens <= 0) return const [];
+    final stripInv = norm.stripInvisibleFormatting;
+    final tokens = <String>[];
+    final current = StringBuffer();
+    var hasTokenChars = false;
+
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (stripInv &&
+          obfs.SlotNormalization.invisibleFormattingRunes.contains(cu)) {
+        continue;
+      }
+      if (_isTagWhitespaceCodeUnit(cu)) {
+        if (hasTokenChars) {
+          tokens.add(norm.normalizeToken(current.toString()));
+          if (tokens.length == maxTokens) return tokens;
+          current.clear();
+          hasTokenChars = false;
+        }
+        continue;
+      }
+      hasTokenChars = true;
+      current.writeCharCode(cu);
+    }
+
+    if (hasTokenChars) {
+      tokens.add(norm.normalizeToken(current.toString()));
+    }
+    return tokens;
   }
 
   static List<String> _tokenizeAll(obfs.SlotNormalization norm, String text) {

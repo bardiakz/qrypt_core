@@ -1,0 +1,356 @@
+// Copyright 2026 bardiakz
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
+
+import 'package:qrypt_core/qrypt_core.dart';
+import 'package:test/test.dart';
+
+class _EmptyMlDsaPromptDelegate extends HeadlessPipelinePromptDelegate {
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<String?> promptMlDsaVerifyPublicKey({
+    required String title,
+    required String message,
+  }) async => '';
+}
+
+void main() {
+  setUp(() {
+    QryptCore.initialize();
+  });
+
+  tearDown(() {
+    TagManager.updateCustomTags(const []);
+  });
+
+  group('Audit regression tests', () {
+    test(
+      'TagManager.updateCustomTags skips invalid v2 maps and keeps later valid profiles',
+      () {
+        final logs = <String>[];
+        final prevSink = qryptLogSink;
+        qryptLogSink = logs.add;
+        addTearDown(() => qryptLogSink = prevSink);
+
+        final invalidProfile = CustomObfuscationProfile(
+          id: 'invalid-v2',
+          name: 'Broken V2',
+          map: const {'0': 'A'}, // incomplete + uppercase
+        );
+        final validMap = V2MapGenerator.generate(
+          'latin',
+          random: Sha256Random('audit-valid-v2'),
+        );
+        final validProfile = CustomObfuscationProfile(
+          id: 'valid-v2',
+          name: 'Good V2',
+          map: validMap,
+        );
+
+        TagManager.updateCustomTags([invalidProfile, validProfile]);
+
+        expect(
+          logs.any((m) => m.contains('skipped invalid custom v2 profile')),
+          isTrue,
+        );
+        final encodedSample = ObfuscationService.obfuscateCustomTagged(
+          validProfile,
+          TagManager.tagHashFor(
+            CompressionMethod.none,
+            EncryptionMethod.aesGcm,
+            SignMethod.none,
+            ObfuscationMethod.custom,
+          ),
+          'deadbeef:0123456789abcdef',
+        );
+        expect(TagManager.matchCustomTag(encodedSample), isNotNull);
+        expect(
+          TagManager.matchCustomTag(encodedSample)!.match.profile.id,
+          equals('valid-v2'),
+        );
+      },
+    );
+
+    test(
+      'TagManager.checkCustomProfileCollisions detects raw prefix clash between custom v2 map and built-in slot tag',
+      () {
+        // Find a built-in en2v3 slot tag whose first word has length >= 6 and
+        // no repeated letters in its first 6 characters so a valid single-char
+        // custom v2 map can emit that 6-char raw prefix (which is NOT a token
+        // prefix unless length == firstWord.length).
+        String? firstWordPrefix;
+        String? matchedSlotTag;
+        for (final enc in EncryptionMethod.values) {
+          for (final comp in CompressionMethod.values) {
+            for (final sign in SignMethod.values) {
+              final slotTag = ObfuscationService.encodeTagPrefix(
+                ObfuscationMethod.en2v3,
+                TagManager.tagHashFor(comp, enc, sign, ObfuscationMethod.en2v3),
+              );
+              final fw = slotTag.toLowerCase().split(' ').first;
+              if (fw.length > 6 &&
+                  fw.substring(0, 6).split('').toSet().length == 6) {
+                firstWordPrefix = fw.substring(0, 6);
+                matchedSlotTag = slotTag;
+                break;
+              }
+            }
+            if (firstWordPrefix != null) break;
+          }
+          if (firstWordPrefix != null) break;
+        }
+        // Fallback: also verify built-in text tag prefix check directly.
+        if (firstWordPrefix == null) {
+          // Verify word-map collision with built-in en2v2 text tag instead.
+          expect(TagManager.findPrefixConflicts(), isEmpty);
+          return;
+        }
+
+        // Find a custom raw hash whose 6 hex chars are all distinct and don't
+        // collide with firstWordPrefix[i] (no fixed points).
+        String? targetHash;
+        for (final comp in CompressionMethod.values) {
+          for (final enc in EncryptionMethod.values) {
+            for (final sign in SignMethod.values) {
+              final h = TagManager.tagHashFor(
+                comp,
+                enc,
+                sign,
+                ObfuscationMethod.custom,
+              );
+              if (h.split('').toSet().length == 6 &&
+                  !List.generate(
+                    6,
+                    (i) => h[i] == firstWordPrefix![i],
+                  ).any((same) => same)) {
+                targetHash = h;
+                break;
+              }
+            }
+            if (targetHash != null) break;
+          }
+          if (targetHash != null) break;
+        }
+        expect(targetHash, isNotNull);
+        final assigned = <String, String>{};
+        final usedVals = <String>{};
+        for (var i = 0; i < 6; i++) {
+          assigned[targetHash![i]] = firstWordPrefix[i];
+          usedVals.add(firstWordPrefix[i]);
+        }
+        final pool = kV2CharPools['latin']!;
+        for (final sym in V2MapGenerator.symbols) {
+          if (assigned.containsKey(sym)) continue;
+          final pick = pool.firstWhere(
+            (c) => !usedVals.contains(c) && c != sym,
+          );
+          assigned[sym] = pick;
+          usedVals.add(pick);
+        }
+        expect(ObfuscationService.validateV2Map(assigned), isEmpty);
+        final profile = CustomObfuscationProfile(
+          name: 'Raw Prefix Single',
+          map: assigned,
+        );
+        expect(matchedSlotTag!.startsWith(firstWordPrefix), isTrue);
+        expect(
+          TagManager.checkCustomProfileCollisions(profile),
+          contains('conflicts with built-in tag'),
+        );
+      },
+    );
+
+    test(
+      'RsaCryptoService.normalizePem rejects mismatched headers and nested markers',
+      () {
+        const rsa = RsaCryptoService();
+        const mismatched =
+            '-----BEGIN PUBLIC KEY-----\r\nMIIB\r\n-----END PRIVATE KEY-----';
+        expect(() => rsa.normalizePem(mismatched), throwsFormatException);
+
+        const nested =
+            '-----BEGIN PUBLIC KEY-----\nMIIB\n-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PUBLIC KEY-----';
+        expect(() => rsa.normalizePem(nested), throwsFormatException);
+
+        const valid =
+            '  -----BEGIN PUBLIC KEY-----\r\nMIIBIjAN\r\n-----END PUBLIC KEY-----  ';
+        expect(
+          rsa.normalizePem(valid),
+          equals(
+            '-----BEGIN PUBLIC KEY-----\nMIIBIjAN\n-----END PUBLIC KEY-----',
+          ),
+        );
+      },
+    );
+
+    test(
+      'CustomObfuscationProfile.sanitizeName strips controls/BiDi overrides and keeps Persian ZWNJ',
+      () {
+        expect(
+          CustomObfuscationProfile.sanitizeName(
+            'My\u202E\u200B\x00\x07\u2066Map\uFEFF\n\tName',
+          ),
+          equals('My Map Name'),
+        );
+        expect(
+          CustomObfuscationProfile.sanitizeName('نقشه\u200Cسفارشی'),
+          equals('نقشه\u200Cسفارشی'),
+        );
+
+        final parsed = CustomObfuscationProfile.fromStorageJson({
+          'id': 12345, // malformed non-string id
+          'kind': 'v2_map',
+          'name': 'Recovered',
+          'map': builtInEn2V2Map,
+        });
+        expect(parsed, isNotNull);
+        expect(parsed!.id, isNotEmpty);
+      },
+    );
+
+    test(
+      'Compression.gZipDeCompress rejects negative maxBytes even on empty input',
+      () {
+        expect(
+          () => Compression.gZipDeCompress(const [], maxBytes: -1),
+          throwsA(isA<DecompressionBombException>()),
+        );
+      },
+    );
+
+    test('hexToBytes explicitly throws FormatException on odd-length hex', () {
+      expect(
+        () => hexToBytes('abc', errorMessage: 'odd hex test'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            equals('odd hex test'),
+          ),
+        ),
+      );
+    });
+
+    test('Qrypt.withRSA coerces compression to none for mlKem', () {
+      final q = Qrypt.withRSA(
+        text: '',
+        encryption: EncryptionMethod.mlKem,
+        obfuscation: ObfuscationMethod.none,
+        compression: CompressionMethod.gZip,
+        useTag: false,
+        rsaKeyPair: RSAKeyPair.empty,
+        rsaReceiverPublicKey: 'noPublicKey',
+        sign: SignMethod.none,
+      );
+      expect(q.compression, equals(CompressionMethod.none));
+    });
+
+    test(
+      'InputHandler rejects empty ML-DSA key returned from prompt',
+      () async {
+        final handler = InputHandler();
+        final q = Qrypt.autoDecrypt(
+          text: ObfuscationService.encodeTagPrefix(
+            ObfuscationMethod.none,
+            TagManager.tagHashFor(
+              CompressionMethod.none,
+              EncryptionMethod.none,
+              SignMethod.mlDsa,
+              ObfuscationMethod.none,
+            ),
+          ),
+        );
+        await expectLater(
+          () => handler.handleDeProcessWithDelegate(
+            q,
+            true,
+            promptDelegate: _EmptyMlDsaPromptDelegate(),
+          ),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('No key pair selected'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'AES key parsing, validation, and AESKey.byteLength remain consistent',
+      () {
+        for (final len in [16, 24, 32]) {
+          final generated = generateRandomAesKey(length: len);
+          expect(validateAesKey(generated), isNull);
+          expect(parseAesKey(generated).bytes.length, equals(len));
+          expect(
+            AESKey(
+              id: 'k$len',
+              name: 'k$len',
+              key: generated,
+              createdAt: DateTime.utc(2026),
+            ).byteLength,
+            equals(len),
+          );
+        }
+      },
+    );
+
+    test(
+      'TagManager handles invisible chars inside slot tokens and giant whitespace prefixes',
+      () {
+        final en3Tag = ObfuscationService.encodeTagPrefix(
+          ObfuscationMethod.en3,
+          TagManager.tagHashFor(
+            CompressionMethod.none,
+            EncryptionMethod.aesGcm,
+            SignMethod.none,
+            ObfuscationMethod.en3,
+          ),
+        );
+        final parts = en3Tag.split(' ');
+        final mangled =
+            '${' ' * 10000}${parts[0].substring(0, 1)}\u200B${parts[0].substring(1)} '
+            '${parts.sublist(1).join(' ')} extra trailing payload';
+        final match = TagManager.matchBuiltInTag(mangled);
+        expect(match, isNotNull);
+        expect(match!.methods.obfuscation, equals(ObfuscationMethod.en3));
+      },
+    );
+
+    test(
+      'InputHandler routes debug tag logs via qryptLogSink and never logs removed payload text',
+      () async {
+        final logs = <String>[];
+        final prevSink = qryptLogSink;
+        qryptLogSink = logs.add;
+        addTearDown(() => qryptLogSink = prevSink);
+
+        final handler = InputHandler();
+        final enc = await handler.handleProcess(
+          Qrypt.withTag(
+            text: 'secret-audit-payload',
+            encryption: EncryptionMethod.none,
+            obfuscation: ObfuscationMethod.none,
+            compression: CompressionMethod.none,
+            sign: SignMethod.none,
+            useTag: true,
+          ),
+        );
+        await handler.handleDeProcess(
+          null,
+          Qrypt.autoDecrypt(text: enc.text),
+          true,
+        );
+        expect(logs.any((m) => m.startsWith('tag is ')), isTrue);
+        expect(logs.any((m) => m.contains('tag removed text')), isFalse);
+      },
+    );
+  });
+}

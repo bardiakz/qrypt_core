@@ -5,9 +5,9 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-import 'dart:convert';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'dart:typed_data';
+import 'aes/aes_key_codec.dart';
 import 'core_logger.dart';
 import '../models/encryption_method.dart';
 
@@ -17,46 +17,13 @@ import '../models/encryption_method.dart';
 /// - 44-char Base64 string decoding to 32 bytes -> encrypt.Key(bytes) (256-bit key)
 /// - 64-char Hex string decoding to 32 bytes -> encrypt.Key(bytes) (256-bit key)
 /// - Otherwise -> encrypt.Key.fromUtf8(trimmed) (legacy raw text key)
+///
+/// Note: No KDF is applied; raw UTF-8 keys must already be high-entropy key
+/// material rather than human passwords.
 encrypt.Key parseAesKey(String keyString) {
   final trimmed = keyString.trim();
-  if (trimmed.length == 24 && trimmed.endsWith('==')) {
-    try {
-      final bytes = base64.decode(trimmed);
-      if (bytes.length == 16) {
-        return encrypt.Key(Uint8List.fromList(bytes));
-      }
-    } catch (_) {}
-  }
-  if (trimmed.length == 48 && RegExp(r'^[0-9a-fA-F]{48}$').hasMatch(trimmed)) {
-    try {
-      final bytes = Uint8List.fromList(
-        List.generate(
-          24,
-          (i) => int.parse(trimmed.substring(i * 2, i * 2 + 2), radix: 16),
-        ),
-      );
-      return encrypt.Key(bytes);
-    } catch (_) {}
-  }
-  if (trimmed.length == 44) {
-    try {
-      final bytes = base64.decode(trimmed);
-      if (bytes.length == 32) {
-        return encrypt.Key(Uint8List.fromList(bytes));
-      }
-    } catch (_) {}
-  }
-  if (trimmed.length == 64 && RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(trimmed)) {
-    try {
-      final bytes = Uint8List.fromList(
-        List.generate(
-          32,
-          (i) => int.parse(trimmed.substring(i * 2, i * 2 + 2), radix: 16),
-        ),
-      );
-      return encrypt.Key(bytes);
-    } catch (_) {}
-  }
+  final formatted = decodeFormattedAesKeyBytes(trimmed);
+  if (formatted != null) return encrypt.Key(formatted);
   return encrypt.Key.fromUtf8(trimmed);
 }
 

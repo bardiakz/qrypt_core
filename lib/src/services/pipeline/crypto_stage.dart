@@ -20,6 +20,7 @@ import '../../models/kem_key_pair.dart';
 import '../../models/obfuscation_method.dart';
 import '../aes_encryption.dart';
 import '../kem/kem_crypto_service.dart';
+import '../memory_wiper.dart';
 import '../obfuscation/obfuscation_service.dart';
 import '../oqs_bridge.dart';
 import '../rsa/rsa_crypto_service.dart';
@@ -62,176 +63,195 @@ class CryptoStage {
     final usesBase64Obfuscation =
         qrypt.getObfuscationMethod() == ObfuscationMethod.b64;
 
-    switch (encMethod) {
-      case EncryptionMethod.none:
-        if (qrypt.getObfuscationMethod() == ObfuscationMethod.none) {
-          qrypt.text = base64.encode(qrypt.compressedText);
-        } else if (usesMappedObfuscation) {
-          qrypt.text = bytesToHex(qrypt.compressedText);
-        } else if (usesBase64Obfuscation) {
-          qrypt.text = String.fromCharCodes(qrypt.compressedText);
-        } else {
-          qrypt.text = base64.encode(qrypt.compressedText);
-        }
-        return qrypt;
+    try {
+      switch (encMethod) {
+        case EncryptionMethod.none:
+          if (qrypt.getObfuscationMethod() == ObfuscationMethod.none) {
+            qrypt.text = base64.encode(qrypt.compressedText);
+          } else if (usesMappedObfuscation) {
+            qrypt.text = bytesToHex(qrypt.compressedText);
+          } else if (usesBase64Obfuscation) {
+            qrypt.text = String.fromCharCodes(qrypt.compressedText);
+          } else {
+            qrypt.text = base64.encode(qrypt.compressedText);
+          }
+          return qrypt;
 
-      case EncryptionMethod.aesCbc:
-        final encMap = Aes.encryptAesCbc(qrypt.compressedText, useKey!);
-        qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
-        return qrypt;
+        case EncryptionMethod.aesCbc:
+          final encMap = Aes.encryptAesCbc(qrypt.compressedText, useKey!);
+          qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
+          return qrypt;
 
-      case EncryptionMethod.aesCtr:
-        final encMap = Aes.encryptAesCtr(qrypt.compressedText, useKey!);
-        qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
-        return qrypt;
+        case EncryptionMethod.aesCtr:
+          final encMap = Aes.encryptAesCtr(qrypt.compressedText, useKey!);
+          qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
+          return qrypt;
 
-      case EncryptionMethod.aesGcm:
-        final encMap = Aes.encryptAesGcm(qrypt.compressedText, useKey!);
-        qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
-        return qrypt;
+        case EncryptionMethod.aesGcm:
+          final encMap = Aes.encryptAesGcm(qrypt.compressedText, useKey!);
+          qrypt.text = '${encMap['ciphertext']}:${encMap['iv']!}';
+          return qrypt;
 
-      case EncryptionMethod.rsa:
-        try {
-          if (qrypt.rsaReceiverPublicKey.isEmpty ||
-              qrypt.rsaReceiverPublicKey == 'noPublicKey' ||
-              !qrypt.rsaReceiverPublicKey.contains('BEGIN PUBLIC KEY')) {
-            throw Exception('No valid RSA public key provided for encryption');
+        case EncryptionMethod.rsa:
+          try {
+            if (qrypt.rsaReceiverPublicKey.isEmpty ||
+                qrypt.rsaReceiverPublicKey == 'noPublicKey' ||
+                !qrypt.rsaReceiverPublicKey.contains('BEGIN PUBLIC KEY')) {
+              throw Exception(
+                'No valid RSA public key provided for encryption',
+              );
+            }
+
+            final rsaKeyService = RsaCryptoService();
+            final keyBits = rsaKeyService.getKeySize(
+              qrypt.rsaReceiverPublicKey,
+            );
+            if (keyBits < RsaCryptoService.minKeyBits) {
+              throw FormatException(
+                'RSA public key size ($keyBits bits) is below the minimum required ${RsaCryptoService.minKeyBits} bits.',
+              );
+            }
+            final maxOaepBytes = (keyBits ~/ 8) - 66;
+            final maxCompressedBytes = (maxOaepBytes ~/ 4) * 3;
+            if (qrypt.compressedText.length > maxCompressedBytes) {
+              throw RsaPayloadTooLargeException(
+                maxBytes: maxCompressedBytes,
+                actualBytes: qrypt.compressedText.length,
+              );
+            }
+
+            final textToEncrypt = base64.encode(qrypt.compressedText);
+            final encryptedResult = await rsaKeyService.encryptWithPublicKey(
+              textToEncrypt,
+              qrypt.rsaReceiverPublicKey,
+            );
+
+            if (usesMappedObfuscation) {
+              qrypt.text = bytesToHex(base64.decode(encryptedResult));
+            } else if (usesBase64Obfuscation) {
+              qrypt.text = String.fromCharCodes(base64.decode(encryptedResult));
+            } else {
+              qrypt.text = encryptedResult;
+            }
+
+            return qrypt;
+          } on RsaPayloadTooLargeException {
+            rethrow;
+          } catch (e) {
+            if (kQryptDebugMode) {
+              qryptLog('RSA encryption failed: $e');
+            }
+            throw Exception('RSA encryption failed: $e');
           }
 
-          final rsaKeyService = RsaCryptoService();
-          final keyBits = rsaKeyService.getKeySize(qrypt.rsaReceiverPublicKey);
-          if (keyBits < RsaCryptoService.minKeyBits) {
+        case EncryptionMethod.rsaSign:
+          try {
+            if (qrypt.rsaReceiverPublicKey.isEmpty ||
+                qrypt.rsaReceiverPublicKey == 'noPublicKey' ||
+                !qrypt.rsaReceiverPublicKey.contains('BEGIN PUBLIC KEY')) {
+              throw Exception(
+                'No valid RSA public key provided for encryption',
+              );
+            }
+
+            final normalizedPrivateKey = qrypt.rsaKeyPair.privateKey
+                .trim()
+                .replaceAll(RegExp(r'\r\n|\r|\n'), '\n');
+            if (normalizedPrivateKey.isEmpty ||
+                normalizedPrivateKey == 'noPrivateKey' ||
+                !normalizedPrivateKey.contains('BEGIN PRIVATE KEY')) {
+              throw Exception(
+                'No valid RSA private key provided for encryption',
+              );
+            }
+
+            final rsa = RsaCryptoService();
+            final textToEncrypt = base64.encode(qrypt.compressedText);
+            final signature = await rsa.signWithPrivateKey(
+              textToEncrypt,
+              normalizedPrivateKey,
+            );
+
+            final packageJson = jsonEncode(<String, String>{
+              'data': textToEncrypt,
+              'signature': signature,
+            });
+
+            final encryptedPackage = await rsa.encryptLargeData(
+              packageJson,
+              qrypt.rsaReceiverPublicKey,
+            );
+
+            final encryptedResult =
+                '${encryptedPackage['encryptedData']}:${encryptedPackage['encryptedKey']}:${encryptedPackage['iv']}';
+
+            if (usesMappedObfuscation) {
+              qrypt.text = bytesToHex(utf8.encode(encryptedResult));
+            } else if (usesBase64Obfuscation) {
+              qrypt.text = encryptedResult;
+            } else {
+              qrypt.text = base64.encode(utf8.encode(encryptedResult));
+            }
+
+            return qrypt;
+          } catch (e) {
+            if (kQryptDebugMode) {
+              qryptLog('RSA+Sign encryption failed: $e');
+            }
+            throw Exception('RSA+Sign encryption failed: $e');
+          }
+
+        case EncryptionMethod.mlKem:
+          if (qrypt.kemReceiverPublicKey.isEmpty ||
+              qrypt.kemReceiverPublicKey == 'noPublicKey') {
+            throw Exception(
+              'Recipient ML-KEM public key is required for KEM key exchange',
+            );
+          }
+
+          final Uint8List recipientPublicKeyBytes;
+          try {
+            recipientPublicKeyBytes = base64.decode(
+              qrypt.kemReceiverPublicKey.trim(),
+            );
+          } catch (e) {
             throw FormatException(
-              'RSA public key size ($keyBits bits) is below the minimum required ${RsaCryptoService.minKeyBits} bits.',
-            );
-          }
-          final maxOaepBytes = (keyBits ~/ 8) - 66;
-          final maxCompressedBytes = (maxOaepBytes ~/ 4) * 3;
-          if (qrypt.compressedText.length > maxCompressedBytes) {
-            throw RsaPayloadTooLargeException(
-              maxBytes: maxCompressedBytes,
-              actualBytes: qrypt.compressedText.length,
+              'Invalid Base64 format for ML-KEM public key: $e',
             );
           }
 
-          final textToEncrypt = base64.encode(qrypt.compressedText);
-          final encryptedResult = await rsaKeyService.encryptWithPublicKey(
-            textToEncrypt,
-            qrypt.rsaReceiverPublicKey,
-          );
+          if (recipientPublicKeyBytes.length != 800 &&
+              recipientPublicKeyBytes.length != 1184 &&
+              recipientPublicKeyBytes.length != 1568) {
+            throw FormatException(
+              'Invalid ML-KEM public key length (${recipientPublicKeyBytes.length} bytes). '
+              'Expected 800 (ML-KEM-512), 1184 (ML-KEM-768), or 1568 (ML-KEM-1024) bytes.',
+            );
+          }
+
+          final kem = KemCryptoService();
+          final KEMEncapsulationResult encResult;
+          try {
+            encResult = kem.encapsulateWithPublicKey(recipientPublicKeyBytes);
+          } finally {
+            kem.dispose();
+          }
+          qrypt.ciphertext = encResult.ciphertext;
+          qrypt.kemSharedSecret = encResult.sharedSecret;
 
           if (usesMappedObfuscation) {
-            qrypt.text = bytesToHex(base64.decode(encryptedResult));
+            qrypt.text = bytesToHex(encResult.ciphertext);
           } else if (usesBase64Obfuscation) {
-            qrypt.text = String.fromCharCodes(base64.decode(encryptedResult));
+            qrypt.text = String.fromCharCodes(encResult.ciphertext);
           } else {
-            qrypt.text = encryptedResult;
+            qrypt.text = base64.encode(encResult.ciphertext);
           }
-
           return qrypt;
-        } on RsaPayloadTooLargeException {
-          rethrow;
-        } catch (e) {
-          if (kQryptDebugMode) {
-            print('RSA encryption failed: $e');
-          }
-          throw Exception('RSA encryption failed: $e');
-        }
-
-      case EncryptionMethod.rsaSign:
-        try {
-          if (qrypt.rsaReceiverPublicKey.isEmpty ||
-              qrypt.rsaReceiverPublicKey == 'noPublicKey' ||
-              !qrypt.rsaReceiverPublicKey.contains('BEGIN PUBLIC KEY')) {
-            throw Exception('No valid RSA public key provided for encryption');
-          }
-
-          final normalizedPrivateKey = qrypt.rsaKeyPair.privateKey
-              .trim()
-              .replaceAll(RegExp(r'\r\n|\r|\n'), '\n');
-          if (normalizedPrivateKey.isEmpty ||
-              normalizedPrivateKey == 'n' ||
-              !normalizedPrivateKey.contains('BEGIN PRIVATE KEY')) {
-            throw Exception('No valid RSA private key provided for encryption');
-          }
-
-          final rsa = RsaCryptoService();
-          final textToEncrypt = base64.encode(qrypt.compressedText);
-          final signature = await rsa.signWithPrivateKey(
-            textToEncrypt,
-            normalizedPrivateKey,
-          );
-
-          final packageJson = jsonEncode(<String, String>{
-            'data': textToEncrypt,
-            'signature': signature,
-          });
-
-          final encryptedPackage = await rsa.encryptLargeData(
-            packageJson,
-            qrypt.rsaReceiverPublicKey,
-          );
-
-          final encryptedResult =
-              '${encryptedPackage['encryptedData']}:${encryptedPackage['encryptedKey']}:${encryptedPackage['iv']}';
-
-          if (usesMappedObfuscation) {
-            qrypt.text = bytesToHex(utf8.encode(encryptedResult));
-          } else if (usesBase64Obfuscation) {
-            qrypt.text = encryptedResult;
-          } else {
-            qrypt.text = base64.encode(utf8.encode(encryptedResult));
-          }
-
-          return qrypt;
-        } catch (e) {
-          if (kQryptDebugMode) {
-            print('RSA+Sign encryption failed: $e');
-          }
-          throw Exception('RSA+Sign encryption failed: $e');
-        }
-
-      case EncryptionMethod.mlKem:
-        if (qrypt.kemReceiverPublicKey.isEmpty ||
-            qrypt.kemReceiverPublicKey == 'noPublicKey') {
-          throw Exception(
-            'Recipient ML-KEM public key is required for KEM key exchange',
-          );
-        }
-
-        final kem = KemCryptoService();
-        final Uint8List recipientPublicKeyBytes;
-        try {
-          recipientPublicKeyBytes = base64.decode(
-            qrypt.kemReceiverPublicKey.trim(),
-          );
-        } catch (e) {
-          throw FormatException(
-            'Invalid Base64 format for ML-KEM public key: $e',
-          );
-        }
-
-        if (recipientPublicKeyBytes.length != 800 &&
-            recipientPublicKeyBytes.length != 1184 &&
-            recipientPublicKeyBytes.length != 1568) {
-          throw FormatException(
-            'Invalid ML-KEM public key length (${recipientPublicKeyBytes.length} bytes). '
-            'Expected 800 (ML-KEM-512), 1184 (ML-KEM-768), or 1568 (ML-KEM-1024) bytes.',
-          );
-        }
-
-        final encResult = kem.encapsulateWithPublicKey(recipientPublicKeyBytes);
-        qrypt.ciphertext = encResult.ciphertext;
-        qrypt.kemSharedSecret = encResult.sharedSecret;
-
-        if (usesMappedObfuscation) {
-          qrypt.text = bytesToHex(encResult.ciphertext);
-        } else if (usesBase64Obfuscation) {
-          qrypt.text = String.fromCharCodes(encResult.ciphertext);
-        } else {
-          qrypt.text = base64.encode(encResult.ciphertext);
-        }
-        return qrypt;
+      }
+    } finally {
+      if (useKey != null) {
+        MemoryWiper.wipeBytes(useKey.bytes);
+      }
     }
   }
 
@@ -241,7 +261,7 @@ class CryptoStage {
   }) async {
     if (qrypt.text == 'BINARY_DATA_PLACEHOLDER') {
       if (kQryptDebugMode) {
-        print(
+        qryptLog(
           'Decrypt - Using data from DSA verification, length: ${qrypt.deCompressedText.length}',
         );
       }
@@ -303,7 +323,7 @@ class CryptoStage {
           return qrypt;
         } catch (e) {
           if (kQryptDebugMode) {
-            print('RSA decryption failed: $e');
+            qryptLog('RSA decryption failed: $e');
           }
           throw Exception('RSA decryption failed: $e');
         }
@@ -318,8 +338,7 @@ class CryptoStage {
 
           if (qrypt.rsaSenderPublicKey.isEmpty ||
               qrypt.rsaSenderPublicKey == 'noPublicKey' ||
-              !qrypt.rsaSenderPublicKey.contains('BEGIN PUBLIC KEY') ||
-              qrypt.rsaSenderPublicKey == 'n') {
+              !qrypt.rsaSenderPublicKey.contains('BEGIN PUBLIC KEY')) {
             throw Exception(
               'No valid RSA public key provided for signature verification',
             );
@@ -336,7 +355,7 @@ class CryptoStage {
               rsaInputText = utf8.decode(bytes);
             } catch (e) {
               if (kQryptDebugMode) {
-                print(
+                qryptLog(
                   'Hex parsing or UTF8 decode error in RSA+Sign decrypt: $e',
                 );
               }
@@ -351,7 +370,7 @@ class CryptoStage {
               rsaInputText = utf8.decode(base64.decode(qrypt.text));
             } catch (e) {
               if (kQryptDebugMode) {
-                print('Base64 or UTF8 decode error in RSA+Sign decrypt: $e');
+                qryptLog('Base64 or UTF8 decode error in RSA+Sign decrypt: $e');
               }
               throw Exception('Invalid data in RSA+Sign decryption');
             }
@@ -392,7 +411,7 @@ class CryptoStage {
           }
 
           if (kQryptDebugMode) {
-            print('Signature verification successful ✓');
+            qryptLog('Signature verification successful ✓');
           }
           promptDelegate?.showStatusMessage(
             'Signature verification successful ✓',
@@ -402,7 +421,7 @@ class CryptoStage {
           return qrypt;
         } catch (e) {
           if (kQryptDebugMode) {
-            print('RSA+Sign decryption failed: $e');
+            qryptLog('RSA+Sign decryption failed: $e');
           }
           throw Exception('RSA+Sign decryption failed: $e');
         }
@@ -461,10 +480,15 @@ class CryptoStage {
           }
 
           final kem = KemCryptoService();
-          final sharedSecret = kem.decapsulateWithSecretKey(
-            ciphertextBytes,
-            qrypt.kemKeyPair!.secretKey,
-          );
+          final Uint8List sharedSecret;
+          try {
+            sharedSecret = kem.decapsulateWithSecretKey(
+              ciphertextBytes,
+              qrypt.kemKeyPair!.secretKey,
+            );
+          } finally {
+            kem.dispose();
+          }
 
           qrypt.kemSharedSecret = sharedSecret;
           qrypt.ciphertext = ciphertextBytes;
@@ -473,7 +497,7 @@ class CryptoStage {
           return qrypt;
         } catch (e) {
           if (kQryptDebugMode) {
-            print('ML-KEM decapsulation failed: $e');
+            qryptLog('ML-KEM decapsulation failed: $e');
           }
           throw Exception('ML-KEM decapsulation failed: $e');
         }
@@ -482,25 +506,32 @@ class CryptoStage {
 
   Future<Qrypt> encapsulateKem(Qrypt krypt, String publicKey) async {
     final kem = KemCryptoService();
-    final uint8PublicKey = base64Decode(publicKey);
-    final KEMEncapsulationResult encResult = kem.encapsulateWithPublicKey(
-      uint8PublicKey,
-    );
-    return Qrypt.forKem(
-      ciphertext: encResult.ciphertext,
-      kemSharedSecret: encResult.sharedSecret,
-    );
+    try {
+      final uint8PublicKey = base64Decode(publicKey);
+      final KEMEncapsulationResult encResult = kem.encapsulateWithPublicKey(
+        uint8PublicKey,
+      );
+      return Qrypt.forKem(
+        ciphertext: encResult.ciphertext,
+        kemSharedSecret: encResult.sharedSecret,
+      );
+    } finally {
+      kem.dispose();
+    }
   }
 
   Future<Qrypt> decapsulateKem(Qrypt krypt, QryptKEMKeyPair keyPair) async {
     final kem = KemCryptoService();
-    final uint8Ciphertext = base64Decode(krypt.inputCiphertext);
-    qryptLog(keyPair.secretKey.length.toString());
-    final sharedSecret = kem.decapsulateWithSecretKey(
-      uint8Ciphertext,
-      keyPair.secretKey,
-    );
-    return Qrypt.forKemDecrypt(kemSharedSecret: sharedSecret);
+    try {
+      final uint8Ciphertext = base64Decode(krypt.inputCiphertext);
+      final sharedSecret = kem.decapsulateWithSecretKey(
+        uint8Ciphertext,
+        keyPair.secretKey,
+      );
+      return Qrypt.forKemDecrypt(kemSharedSecret: sharedSecret);
+    } finally {
+      kem.dispose();
+    }
   }
 
   Future<Qrypt> _decryptAes(
@@ -519,12 +550,17 @@ class CryptoStage {
         qrypt.customKey.isNotEmpty &&
         qrypt.customKey != 'noCustomKey') {
       final decryptKey = parseAesKey(qrypt.customKey);
-      final decryptedData = _decryptWithAESKey(
-        qrypt.getEncryptionMethod(),
-        parts[0],
-        parts[1],
-        decryptKey,
-      );
+      final Uint8List? decryptedData;
+      try {
+        decryptedData = _decryptWithAESKey(
+          qrypt.getEncryptionMethod(),
+          parts[0],
+          parts[1],
+          decryptKey,
+        );
+      } finally {
+        MemoryWiper.wipeBytes(decryptKey.bytes);
+      }
 
       if (decryptedData != null) {
         qrypt.deCompressedText = decryptedData;
@@ -556,18 +592,24 @@ class CryptoStage {
 
         for (final savedKey in savedKeys) {
           try {
-            final decryptedData = _decryptWithAESKey(
-              EncryptionMethod.aesGcm,
-              parts[0],
-              parts[1],
-              parseAesKey(savedKey.key),
-            );
+            final candidateKey = parseAesKey(savedKey.key);
+            final Uint8List? decryptedData;
+            try {
+              decryptedData = _decryptWithAESKey(
+                EncryptionMethod.aesGcm,
+                parts[0],
+                parts[1],
+                candidateKey,
+              );
+            } finally {
+              MemoryWiper.wipeBytes(candidateKey.bytes);
+            }
             if (decryptedData != null) {
               qrypt.deCompressedText = decryptedData;
               qrypt.customKey = savedKey.key;
               qrypt.useCustomKey = true;
               if (kQryptDebugMode) {
-                print(
+                qryptLog(
                   '✓ Decryption successful with saved key: ${savedKey.name}',
                 );
               }
@@ -579,7 +621,7 @@ class CryptoStage {
         }
       } catch (e) {
         if (kQryptDebugMode) {
-          print('Trial decryption against saved keys encountered error: $e');
+          qryptLog('Trial decryption against saved keys encountered error: $e');
         }
       }
     }
@@ -589,12 +631,17 @@ class CryptoStage {
       final enteredKey = await promptDelegate.promptAesKey();
       if (enteredKey != null && enteredKey.isNotEmpty) {
         final customEncryptKey = parseAesKey(enteredKey);
-        final decryptedData = _decryptWithAESKey(
-          qrypt.getEncryptionMethod(),
-          parts[0],
-          parts[1],
-          customEncryptKey,
-        );
+        final Uint8List? decryptedData;
+        try {
+          decryptedData = _decryptWithAESKey(
+            qrypt.getEncryptionMethod(),
+            parts[0],
+            parts[1],
+            customEncryptKey,
+          );
+        } finally {
+          MemoryWiper.wipeBytes(customEncryptKey.bytes);
+        }
 
         if (decryptedData != null) {
           qrypt.deCompressedText = decryptedData;
@@ -603,7 +650,10 @@ class CryptoStage {
           if (resolver != null) {
             try {
               final savedKeys = await resolver.getSavedKeys();
-              final matches = savedKeys.where((k) => k.key == enteredKey);
+              final trimmedEntered = enteredKey.trim();
+              final matches = savedKeys.where(
+                (k) => k.key.trim() == trimmedEntered,
+              );
               if (matches.isNotEmpty) {
                 await resolver.setLastUsedKeyId(matches.first.id);
               }
@@ -636,9 +686,9 @@ class CryptoStage {
   ) {
     try {
       if (kQryptDebugMode) {
-        print('Attempting AES decryption with method: $method');
-        print('Ciphertext length: ${ciphertext.length}');
-        print('IV length: ${iv.length}');
+        qryptLog('Attempting AES decryption with method: $method');
+        qryptLog('Ciphertext length: ${ciphertext.length}');
+        qryptLog('IV length: ${iv.length}');
       }
 
       switch (method) {
@@ -654,7 +704,7 @@ class CryptoStage {
           final result = Aes.decryptAesGcm(ciphertext, iv, key);
           if (result == null) {
             if (kQryptDebugMode) {
-              print(
+              qryptLog(
                 'AES-GCM decryption returned null - likely authentication failure',
               );
             }
@@ -664,13 +714,13 @@ class CryptoStage {
 
         default:
           if (kQryptDebugMode) {
-            print('Invalid AES encryption method: $method');
+            qryptLog('Invalid AES encryption method: $method');
           }
           throw Exception('Invalid AES encryption method: $method');
       }
     } catch (e) {
       if (kQryptDebugMode) {
-        print('AES decryption error with method $method: $e');
+        qryptLog('AES decryption error with method $method: $e');
       }
       return null;
     }

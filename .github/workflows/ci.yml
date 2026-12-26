@@ -39,5 +39,8 @@ jobs:
       - name: Analyze
         run: dart analyze
 
+      - name: Validate slot pools
+        run: python3 tool/slot_pools.py --check
+
       - name: Run pure-Dart tests
         run: dart test --exclude-tags native

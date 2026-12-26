@@ -120,8 +120,8 @@ void main() {
   });
 
   group('v2 maps are frozen', () {
-    // The lock file is written once by tool/v2_maps.py. A v2 map is a wire
-    // format: changing an entry makes every existing message undecodable.
+    // Frozen lock file. A v2 map is a wire format: changing an entry makes
+    // every existing message undecodable.
     test('built-in v2 maps equal test/fixtures/v2_maps.lock.json', () {
       final lock =
           (jsonDecode(

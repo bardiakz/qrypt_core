@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import '../../models/kem_key_pair.dart';
 import '../../models/kyber_models.dart';
 import '../core_logger.dart';
+import '../memory_wiper.dart';
 import '../oqs_bridge.dart';
 
 /// Stateless pure-Dart ML-KEM post-quantum cryptographic operations
@@ -105,7 +106,15 @@ class KemCryptoService {
         encapsulationResult.ciphertext,
         keyPair.secretKey,
       );
-      return _listsEqual(encapsulationResult.sharedSecret, decapsulatedSecret);
+      try {
+        return _listsEqual(
+          encapsulationResult.sharedSecret,
+          decapsulatedSecret,
+        );
+      } finally {
+        MemoryWiper.wipeBytes(encapsulationResult.sharedSecret);
+        MemoryWiper.wipeBytes(decapsulatedSecret);
+      }
     } catch (e) {
       qryptLog('Key validation error: $e');
       return false;
@@ -242,26 +251,34 @@ class KemCryptoService {
 
   bool _listsEqual(List<int> a, List<int> b) {
     if (a.length != b.length) return false;
+    var diff = 0;
     for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+      diff |= a[i] ^ b[i];
     }
-    return true;
+    return diff == 0;
   }
 
   /// Checks if the current KEM instance is healthy.
   bool get isHealthy {
     if (_kem == null) return false;
 
+    KEMKeyPair? testKeyPair;
+    KEMEncapsulationResult? encResult;
+    Uint8List? decResult;
     try {
-      final testKeyPair = _kem!.generateKeyPair();
-      final encResult = _kem!.encapsulate(testKeyPair.publicKey);
-      final decResult = _kem!.decapsulate(
+      testKeyPair = _kem!.generateKeyPair();
+      encResult = _kem!.encapsulate(testKeyPair.publicKey);
+      decResult = _kem!.decapsulate(
         encResult.ciphertext,
         testKeyPair.secretKey,
       );
       return _listsEqual(encResult.sharedSecret, decResult);
     } catch (_) {
       return false;
+    } finally {
+      MemoryWiper.wipeBytes(testKeyPair?.secretKey);
+      MemoryWiper.wipeBytes(encResult?.sharedSecret);
+      MemoryWiper.wipeBytes(decResult);
     }
   }
 

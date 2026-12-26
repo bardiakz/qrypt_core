@@ -32,6 +32,12 @@ Uint8List hexToBytes(
   required String errorMessage,
   String? debugLabel,
 }) {
+  if (hex.length.isOdd) {
+    if (kQryptDebugMode && debugLabel != null) {
+      qryptLog('$debugLabel: odd hex length ${hex.length}');
+    }
+    throw FormatException(errorMessage);
+  }
   final bytes = <int>[];
   try {
     for (int i = 0; i < hex.length; i += 2) {
@@ -91,11 +97,7 @@ String encodeSignedPackageForObfuscation(
   ObfuscationMethod obfuscation,
 ) {
   if (obfuscation.isHexMapped) {
-    var hex = bytesToHex(signedPackageBytes);
-    if (hex.length % 2 != 0) {
-      hex = '0$hex';
-    }
-    return hex;
+    return bytesToHex(signedPackageBytes);
   } else if (obfuscation == ObfuscationMethod.b64) {
     return String.fromCharCodes(signedPackageBytes);
   } else {
@@ -132,7 +134,7 @@ String decodeSignedPackageJson(
       return utf8.decode(bytes);
     } catch (e) {
       if (kQryptDebugMode) {
-        print('$hexErrorLogPrefix: $e');
+        qryptLog('$hexErrorLogPrefix: $e');
       }
       throw FormatException('Invalid format in verification: $e');
     }
@@ -141,7 +143,7 @@ String decodeSignedPackageJson(
       return utf8.decode(qrypt.text.codeUnits);
     } catch (e) {
       if (kQryptDebugMode) {
-        print('$base64Utf8ErrorLogPrefix: $e');
+        qryptLog('$base64Utf8ErrorLogPrefix: $e');
       }
       throw Exception('Invalid data in verification');
     }
@@ -150,7 +152,7 @@ String decodeSignedPackageJson(
       return utf8.decode(base64Decode(qrypt.text));
     } catch (e) {
       if (kQryptDebugMode) {
-        print('$otherErrorLogPrefix: $e');
+        qryptLog('$otherErrorLogPrefix: $e');
       }
       throw Exception('Invalid data in verification');
     }

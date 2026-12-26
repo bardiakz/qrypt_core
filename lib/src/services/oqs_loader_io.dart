@@ -11,12 +11,10 @@ import 'package:oqs/oqs.dart';
 import 'package:path/path.dart' as path;
 
 import 'core_logger.dart';
+import 'executable_dir_io.dart';
 
 class OqsLoader {
-  static String getExecutableDir() {
-    final execPath = Platform.resolvedExecutable;
-    return File(execPath).parent.path;
-  }
+  static String getExecutableDir() => resolveExecutableDir();
 
   /// Initializes native `liboqs` bindings.
   ///

@@ -1,3 +1,16 @@
+## 0.4.1
+
+- **Hardening & safety:**
+  - `TagManager.updateCustomTags` now wraps `buildV2Codec` in `try/catch`, skipping malformed custom v2 maps without breaking registration of subsequent profiles.
+  - Added missing raw `startsWith` prefix checks (text-vs-text and text-vs-slot) in `TagManager.findPrefixConflicts` and `TagManager.checkCustomProfileCollisions`, sorted `matchCustomProfile` v2 map candidates longest-first, and bounded `TagManager._leadingNormalizedTokens` to scan only the first `maxTokens` tokens.
+  - `CryptoStage` now deterministically disposes temporary `KemCryptoService` instances in `finally` blocks, wipes internally allocated `encrypt.Key.bytes` buffers, trims both sides during `savedKeys` lookup, and cleans up legacy `'n'` RSA placeholder checks (`'noPrivateKey'`).
+  - `KemCryptoService` now wipes ephemeral keypair/shared-secret buffers in `validateKeyPair` / `isHealthy` and uses a constant-time comparison in `_listsEqual`.
+  - `RsaCryptoService.normalizePem` now requires matching header/footer pairs and rejects nested/extra `-----BEGIN`/`-----END` markers; `verifyWithPublicKey` replaces unused `FortunaRandom` seeding with a lightweight sentinel `SecureRandom`.
+  - `CustomObfuscationProfile.sanitizeName` now strips ASCII control chars (`\x00-\x1F`, `\x7F`), BiDi overrides/isolates (`\u202A-\u202E`, `\u2066-\u2069`), `\u200B`, and `\uFEFF` while preserving Persian ZWNJ (`\u200C`); `fromStorageJson` guards non-string `id` values.
+  - `SignatureStage.verify` (`mlDsa`) validates that `signedPackage['message']` and `signedPackage['signature']` are `String`s before Base64 decoding; `InputHandler` rejects empty `dsaSenderPublicKey` prompt responses; `Compression` IO codecs enforce `maxBytes < 0` before empty-input short-circuits (matching Web); `hexToBytes` checks `hex.length.isOdd` explicitly; `Qrypt.withRSA` coerces `compression = none` for `mlKem`.
+- **Logging:** Replaced raw `print()` calls across `lib/` with `qryptLog(...)`, removed debug logging of `tag removed text` payloads and `secretKey.length`, and gated `RsaCryptoService.signWithPrivateKey`'s error log behind `kQryptDebugMode`.
+- **Internal cleanup, CI & docs:** Deduplicated internal helpers (`aes_key_codec.dart`, `compression_types.dart`, `executable_dir_io.dart`) without expanding the public API; removed dead odd-length branch in `encodeSignedPackageForObfuscation`; added `python3 tool/slot_pools.py --check` to CI; updated `README.md` with v0.4.0 slot-codec docs and security notes; removed stale `tool/v2_maps.py` references; added `test/services/audit_regression_test.dart`.
+
 ## 0.4.0
 
 - **BREAKING (toolchain):** Bumped Dart SDK constraint from `^3.8.1` to `^3.11.0` and `obfuscate` from `^1.0.1` to `^1.3.0`.

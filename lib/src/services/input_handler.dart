@@ -208,7 +208,7 @@ class InputHandler {
     final builtInMatch = TagManager.matchBuiltInTag(qrypt.text);
     if (builtInMatch != null) {
       if (kQryptDebugMode) {
-        print('tag is ${builtInMatch.displayTag}');
+        qryptLog('tag is ${builtInMatch.displayTag}');
       }
       qrypt.obfuscation = builtInMatch.methods.obfuscation;
       qrypt.encryption = builtInMatch.methods.encryption;
@@ -223,9 +223,6 @@ class InputHandler {
         return qrypt;
       }
       qrypt.text = qrypt.text.substring(builtInMatch.displayTag.length);
-      if (kQryptDebugMode) {
-        print('tag removed text: ${qrypt.text}');
-      }
       return handleDeObfs(qrypt);
     }
 
@@ -234,7 +231,7 @@ class InputHandler {
     if (customMatch != null) {
       final details = customMatch.match;
       if (kQryptDebugMode) {
-        print(
+        qryptLog(
           'custom tag matched: ${customMatch.displayTag} '
           '(profile: ${details.profile.name})',
         );
@@ -350,7 +347,7 @@ class InputHandler {
           message:
               'This content was signed with DSA. Please select the appropriate key pair for verification.',
         );
-        if (dsaSenderPublicKey == null) {
+        if (dsaSenderPublicKey == null || dsaSenderPublicKey.isEmpty) {
           throw Exception('Decryption cancelled: No key pair selected');
         }
         qrypt.dsaVerifyPublicKey = base64Decode(dsaSenderPublicKey);

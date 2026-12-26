@@ -10,7 +10,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:asn1lib/asn1lib.dart';
-import 'package:encrypt/encrypt.dart' hide RSASigner;
+import 'package:encrypt/encrypt.dart' hide RSASigner, SecureRandom;
 import 'package:pointycastle/api.dart' hide Signer;
 import 'package:pointycastle/asymmetric/api.dart';
 import 'package:pointycastle/asymmetric/oaep.dart';
@@ -293,7 +293,9 @@ class RsaCryptoService {
       final signature = signer.generateSignature(messageBytes);
       return base64.encode(signature.bytes);
     } catch (e) {
-      qryptLog('Signing error: $e');
+      if (kQryptDebugMode) {
+        qryptLog('Signing error: $e');
+      }
       rethrow;
     }
   }
@@ -316,7 +318,7 @@ class RsaCryptoService {
         false,
         ParametersWithSaltConfiguration(
           PublicKeyParameter<RSAPublicKey>(publicKey),
-          _createSecureRandom(),
+          const _UnusedSecureRandom(),
           32,
         ),
       );
@@ -409,22 +411,26 @@ class RsaCryptoService {
     try {
       String normalized = pem.trim().replaceAll(RegExp(r'\r\n|\r|\n'), '\n');
 
-      if (!normalized.startsWith('-----BEGIN PUBLIC KEY-----\n') &&
-          !normalized.startsWith('-----BEGIN PRIVATE KEY-----\n')) {
+      final isPublic = normalized.startsWith('-----BEGIN PUBLIC KEY-----\n');
+      final isPrivate = normalized.startsWith('-----BEGIN PRIVATE KEY-----\n');
+      if (!isPublic && !isPrivate) {
         throw const FormatException('Missing PEM header');
       }
-      if (!normalized.endsWith('\n-----END PUBLIC KEY-----') &&
-          !normalized.endsWith('\n-----END PRIVATE KEY-----')) {
-        throw const FormatException('Missing PEM footer');
+      final expectedFooter = isPublic
+          ? '\n-----END PUBLIC KEY-----'
+          : '\n-----END PRIVATE KEY-----';
+      if (!normalized.endsWith(expectedFooter)) {
+        throw const FormatException('Missing or mismatched PEM footer');
       }
 
       final lines = normalized.split('\n');
-      final base64Lines = lines
-          .where(
-            (line) =>
-                !line.startsWith('-----BEGIN') && !line.startsWith('-----END'),
-          )
-          .join('');
+      final bodyLines = lines.sublist(1, lines.length - 1);
+      if (bodyLines.any(
+        (line) => line.startsWith('-----BEGIN') || line.startsWith('-----END'),
+      )) {
+        throw const FormatException('Unexpected nested PEM marker');
+      }
+      final base64Lines = bodyLines.join('');
       if (base64Lines.isEmpty ||
           !RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(base64Lines)) {
         throw const FormatException('Invalid base64 content in PEM');
@@ -438,4 +444,35 @@ class RsaCryptoService {
       rethrow;
     }
   }
+}
+
+/// Lightweight sentinel RNG for [ParametersWithSaltConfiguration] during
+/// RSA-PSS verification, where PointyCastle requires a [SecureRandom] instance
+/// even though it is never invoked.
+class _UnusedSecureRandom implements SecureRandom {
+  const _UnusedSecureRandom();
+
+  @override
+  String get algorithmName => 'Unused';
+
+  Never _unused() =>
+      throw UnsupportedError('RNG must not be called during PSS verification');
+
+  @override
+  void seed(CipherParameters params) => _unused();
+
+  @override
+  int nextUint8() => _unused();
+
+  @override
+  int nextUint16() => _unused();
+
+  @override
+  int nextUint32() => _unused();
+
+  @override
+  BigInt nextBigInteger(int bitLength) => _unused();
+
+  @override
+  Uint8List nextBytes(int count) => _unused();
 }

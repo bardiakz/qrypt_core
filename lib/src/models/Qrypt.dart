@@ -119,14 +119,16 @@ class Qrypt {
     required this.text,
     required this.encryption,
     required this.obfuscation,
-    required this.compression,
+    required CompressionMethod compression,
     required this.useTag,
     required this.rsaKeyPair,
     required this.rsaReceiverPublicKey,
     required this.sign,
     this.customMap,
     this.customProfile,
-  }) {
+  }) : compression = encryption == EncryptionMethod.mlKem
+           ? CompressionMethod.none
+           : compression {
     if (encryption == EncryptionMethod.rsa) {
       if (rsaReceiverPublicKey.isEmpty ||
           rsaReceiverPublicKey == 'noPublicKey') {

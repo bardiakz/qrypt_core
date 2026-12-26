@@ -13,8 +13,8 @@ Pure-Dart, stateless cryptographic pipeline, post-quantum KEM/DSA, compression, 
 - **Asymmetric Encryption & Signatures**: `RSA-OAEP-256` (minimum 2048-bit keys, bounded payload guards), hybrid large-data encryption, and fail-closed `RSASSA-PSS-SHA256`.
 - **Post-Quantum Cryptography**: `ML-KEM` (768/512/1024) key encapsulation and `ML-DSA` (44/65/87) digital signatures backed by `package:oqs` (`liboqs`) on native platforms, with safe Web stubs.
 - **Compression**: `GZip`, `Zstandard`, `Brotli`, and `LZ4` with bounded decompression-bomb guards.
-- **Text Obfuscation**: Deterministic `EN1`/`EN2`/`FA1`/`FA2` (v2 & legacy v1) word/character substitution, validated 17-entry custom map generation (`V2MapGenerator`), `Base64`, `ROT13`, and `XOR`.
-- **Tagged Auto-Detection Pipeline**: 6-character HMAC routing tags (`TagManager`) and full forward/reverse `InputHandler` pipeline with pluggable `AesKeyResolver` and `PipelinePromptDelegate`.
+- **Text Obfuscation**: Deterministic `EN1`/`EN2`/`FA1`/`FA2` (v2 & legacy v1) word/character substitution, binary-native positional slot presets (`en2v3`/`fa2v3` compact words and `en3`/`fa3` rotating sentences backed by `SlotPoolRegistry` and `BinaryPayloadEnvelope`), extensible `CustomObfuscationProfile` (`v: 1` 17-entry maps and `v: 2` `slot_seed` / bare `obfslot:` share payloads with optional `customTemplates`), `V2MapGenerator`, `Base64`, `ROT13`, and `XOR`.
+- **Tagged Auto-Detection Pipeline**: 6-character HMAC routing tags (`TagManager`, supporting both text prefixes and normalized slot token prefixes) and full forward/reverse `InputHandler` pipeline with pluggable `AesKeyResolver` and `PipelinePromptDelegate`.
 
 ## Getting Started
 
@@ -92,6 +92,13 @@ QryptCore.initialize(
 
 - **Missing binaries behavior:** `Compression.setNativeLibPaths` and `OqsLoader.initialize` log a warning via `qryptLog(...)` (visible in debug builds or when `logSink` is set) if libraries are missing/fail to load, and calling `LZ4` / `Brotli` / `Zstd` / `ML-KEM` / `ML-DSA` at runtime will throw a dynamic library load error.
 - **Web:** Native `liboqs` and desktop `es_compression` codecs are unavailable and safely stubbed (`GZip`, AES, RSA, and obfuscation remain available).
+
+## Security Notes
+
+- **Use `AES-GCM` for new messages:** `AES-CBC` and `AES-CTR` are unauthenticated modes kept for compatibility; `GZip`, `LZ4`, and `Zstd` codecs may return partial data on truncated streams when not protected by `AES-GCM` or a digital signature.
+- **High-entropy AES keys required:** `parseAesKey` does not run a password KDF (e.g. Argon2id/scrypt). Generate keys with `generateRandomAesKey(...)` or derive them externally before passing raw UTF-8 strings.
+- **Pure-Dart RSA timing characteristics:** RSA operations use `pointycastle` `BigInt` arithmetic (unblinded CRT exponentiation), which is not constant-time. Prefer `ML-KEM`/`ML-DSA` (backed by native `liboqs`) for timing-sensitive environments.
+- **Obfuscation is not encryption:** Word/character/slot codecs provide format transformation only, never confidentiality or integrity. Always pair them with `AES-GCM`, `RSA-OAEP-256`, or `ML-KEM`.
 
 ## License
 

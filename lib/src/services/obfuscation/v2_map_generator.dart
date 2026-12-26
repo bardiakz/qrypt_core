@@ -16,19 +16,19 @@ import 'obfuscation_service.dart';
 /// Creates random v2 maps (16 hex digits + ':') from the vetted pools in
 /// v2_map_pools.dart. Intended for a future "create my own map" feature.
 ///
-/// The algorithm is identical to `tool/v2_maps.py` (shuffle the pool,
-/// take candidates in order, skip any that break a rule), so a seeded map
-/// can be reproduced by the script, and test/fixtures/v2_generator_vectors.json
-/// proves both agree.
+/// The algorithm uses a deterministic Fisher-Yates shuffle over the pool
+/// (taking candidates in order and skipping any that break a rule), locked by
+/// `test/fixtures/v2_generator_vectors.json`.
 ///
 /// Every result is passed through [ObfuscationService.validateV2Map] before
 /// it is returned, so a bad map can never leave this class.
 ///
-/// IMPORTANT for the UI that uses this: the message TAG only records the
-/// obfuscation METHOD (e.g. en2v2), not WHICH map. A recipient needs the same
-/// map, so offer export/import, and warn that editing or replacing a map makes
-/// older messages undecodable. (Consider putting a short map fingerprint into
-/// messages made with custom maps.)
+/// NOTE for custom-map UIs: built-in v2 methods (`en1v2`, `en2v2`, `fa1v2`,
+/// `fa2v2`) have fixed frozen maps, while custom profiles use
+/// `ObfuscationMethod.custom` and are matched via `TagManager.matchCustomTag`
+/// against registered profiles (or selected interactively). Recipients still
+/// need the custom profile imported, and editing/replacing a map makes older
+/// messages produced with that map undecodable.
 class V2MapGenerator {
   V2MapGenerator._();
 
@@ -112,8 +112,8 @@ class V2MapGenerator {
 }
 
 /// Deterministic [Random] whose stream is SHA-256("$seed:$counter"), consumed
-/// as 4-byte big-endian words with rejection sampling. Bit-for-bit the same as
-/// `_stream` / `_randbelow` in tool/v2_maps.py. Not for security purposes.
+/// as 4-byte big-endian words with rejection sampling. Locked by
+/// `test/fixtures/v2_generator_vectors.json`. Not for security purposes.
 class Sha256Random implements Random {
   Sha256Random(this.seed);
 

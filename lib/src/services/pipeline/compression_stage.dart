@@ -104,15 +104,17 @@ class CompressionStage {
           'UTF-8 decode failed after ${compMethod.name} decompression: $e',
         );
       }
-      if (compMethod == CompressionMethod.none) {
-        // Preserve raw non-UTF-8 bytes for direct binary callers when no
-        // compression codec was used; MemoryWiper.wipeQrypt wipes them on clear.
+      if (compMethod == CompressionMethod.none &&
+          qrypt.getEncryptionMethod() == EncryptionMethod.none) {
+        // Preserve raw non-UTF-8 bytes for direct binary callers when neither
+        // compression nor encryption was used; MemoryWiper.wipeQrypt wipes them
+        // on clear.
         qrypt.text = '';
         qrypt.deCompressedText = plaintextBytes;
         preserveBinaryBytes = true;
       } else {
         throw FormatException(
-          'Decompressed bytes are not valid UTF-8: ${e.message}',
+          'Decrypted/decompressed bytes are not valid UTF-8: ${e.message}',
         );
       }
     } finally {

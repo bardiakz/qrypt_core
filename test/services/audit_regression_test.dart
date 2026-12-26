@@ -442,7 +442,7 @@ void main() {
     );
 
     test(
-      'CompressionStage.decompress preserves non-UTF-8 bytes only when compression is none',
+      'CompressionStage.decompress preserves non-UTF-8 bytes only when compression and encryption are none',
       () {
         const stage = CompressionStage();
         final invalidUtf8 = Uint8List.fromList([0xFF, 0xFE, 0x80]);
@@ -457,6 +457,26 @@ void main() {
         final res = stage.decompress(uncompressed);
         expect(res.text, isEmpty);
         expect(res.deCompressedText, equals(invalidUtf8));
+
+        for (final enc in [EncryptionMethod.aesCbc, EncryptionMethod.aesCtr]) {
+          final encryptedNoneComp = Qrypt(
+            text: '',
+            encryption: enc,
+            obfuscation: ObfuscationMethod.none,
+            compression: CompressionMethod.none,
+            sign: SignMethod.none,
+          )..deCompressedText = Uint8List.fromList(invalidUtf8);
+          expect(
+            () => stage.decompress(encryptedNoneComp),
+            throwsA(
+              isA<FormatException>().having(
+                (e) => e.message,
+                'message',
+                contains('not valid UTF-8'),
+              ),
+            ),
+          );
+        }
 
         final compressed = Qrypt(
           text: '',

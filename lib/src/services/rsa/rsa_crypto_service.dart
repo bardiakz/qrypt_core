@@ -35,6 +35,11 @@ class RsaCryptoService {
 
   const RsaCryptoService();
 
+  /// Enforces [minKeyBits] on key generation, validation, and encryption.
+  ///
+  /// Deliberately NOT enforced on decrypt, sign, or verify: there is no CA or
+  /// automatic key fetching here, so legacy `<2048`-bit keys are only ever
+  /// used when a user explicitly imports and selects them.
   void assertMinKeySize(RSAPublicKey publicKey) {
     final bitLength = publicKey.modulus?.bitLength ?? 0;
     if (bitLength < minKeyBits) {

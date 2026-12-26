@@ -107,13 +107,13 @@ jobs:
             test -n "$oqs_dll"
             cp "$oqs_dll" "$oqs_root/$LIBOQS_SUBDIR/oqs.dll"
           else
-            tar -xzf "$oqs_archive" -C "$oqs_extract"
+            (cd "$RUNNER_TEMP" && tar -xzf liboqs_archive.tar.gz -C liboqs_extract)
             cp -a "$oqs_extract"/lib/liboqs.so* "$oqs_root/$LIBOQS_SUBDIR/"
           fi
 
           curl -fsSL -o "$comp_archive" "$COMP_URL"
           echo "$COMP_SHA256  $comp_archive" | sha256sum -c -
-          tar -xzf "$comp_archive" -C "$comp_root"
+          (cd "$RUNNER_TEMP" && tar -xzf comp_archive.tar.gz -C native_libs)
 
           echo "QRYPT_LIBOQS_DIR=$oqs_root" >> "$GITHUB_ENV"
           echo "QRYPT_NATIVE_LIBS_DIR=$comp_root" >> "$GITHUB_ENV"

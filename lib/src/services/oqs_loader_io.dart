@@ -63,7 +63,7 @@ class OqsLoader {
       ...extraSearchPaths,
       path.join(execDir, 'liboqs-0.17.0'),
       path.join(execDir, 'data', 'flutter_assets', 'liboqs-0.17.0'),
-      if (kQryptDebugMode || Platform.environment.containsKey('FLUTTER_TEST'))
+      if (Platform.environment.containsKey('FLUTTER_TEST'))
         path.join(currentDir, 'liboqs-0.17.0'),
     ];
 
@@ -151,11 +151,6 @@ class OqsLoader {
       );
     } else if (foundRoot != null) {
       LibOQSLoader.customPaths = LibraryPaths.fromReleaseArchive(foundRoot);
-    } else if (kQryptDebugMode ||
-        Platform.environment.containsKey('FLUTTER_TEST')) {
-      LibOQSLoader.customPaths = LibraryPaths.fromReleaseArchive(
-        'liboqs-0.17.0',
-      );
     }
 
     try {

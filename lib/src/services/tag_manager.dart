@@ -559,19 +559,28 @@ class TagManager {
       if (profile.isV2Map) {
         try {
           final codec = ObfuscationService.buildV2Codec(profile.map);
+          final stagedByTag = <String, CustomTagMatch>{};
+          final stagedRawHashes = <String, String>{};
+          String? clashingTag;
           for (final item in _customRawHashes) {
             final tag = codec.encode(item.rawHash);
-            if (!_customByTag.containsKey(tag)) {
-              _customByTag[tag] = (methods: item.methods, profile: profile);
-              _rawHashByCustomTextTag[tag] = item.rawHash;
-              textTags.add(tag);
-            } else {
-              qryptLog(
-                'TagManager: custom tag clash for "$tag" in "${profile.name}"; '
-                'keeping first.',
-              );
+            if (_customByTag.containsKey(tag) || stagedByTag.containsKey(tag)) {
+              clashingTag = tag;
+              break;
             }
+            stagedByTag[tag] = (methods: item.methods, profile: profile);
+            stagedRawHashes[tag] = item.rawHash;
           }
+          if (clashingTag != null) {
+            qryptLog(
+              'TagManager: custom tag clash for "$clashingTag" in '
+              '"${profile.name}"; skipping profile.',
+            );
+            continue;
+          }
+          _customByTag.addAll(stagedByTag);
+          _rawHashByCustomTextTag.addAll(stagedRawHashes);
+          textTags.addAll(stagedByTag.keys);
         } on Object catch (e) {
           qryptLog(
             'TagManager: skipped invalid custom v2 profile '
@@ -586,31 +595,51 @@ class TagManager {
             ObfuscationService.buildCustomDriver(profile)
                 as BinaryObfuscationDriver;
         final norm = driver.codec.normalization;
-        final byLen = _customSlotByNormAndLen.putIfAbsent(norm, () => {});
+        final existingByLen = _customSlotByNormAndLen[norm];
+        final stagedDisplayTags = <String, CustomTagMatch>{};
+        final stagedSlotKeys = <String>{};
+        final stagedSlotEntries =
+            <({int len, String key, _SlotTagEntry<CustomTagMatch> entry})>[];
+        String? clashingKey;
         for (final item in _customRawHashes) {
           final displayTag = driver.encodeTagPrefix(item.rawHash);
           final key = driver.normalizedTagKey(item.rawHash);
           final tokens = key.split(' ');
-          final match = (methods: item.methods, profile: profile);
-          if (!_customByTag.containsKey(displayTag)) {
-            _customByTag[displayTag] = match;
+          final stagedKey = '${tokens.length}:$key';
+          if (_customByTag.containsKey(displayTag) ||
+              stagedDisplayTags.containsKey(displayTag) ||
+              (existingByLen?[tokens.length]?.containsKey(key) ?? false) ||
+              stagedSlotKeys.contains(stagedKey)) {
+            clashingKey = key;
+            break;
           }
-          final bucket = byLen.putIfAbsent(tokens.length, () => {});
-          if (!bucket.containsKey(key)) {
-            final entry = (
+          final match = (methods: item.methods, profile: profile);
+          stagedDisplayTags[displayTag] = match;
+          stagedSlotKeys.add(stagedKey);
+          stagedSlotEntries.add((
+            len: tokens.length,
+            key: key,
+            entry: (
               rawTagHex: item.rawHash,
               displayTag: displayTag,
               normalizedTokens: tokens,
               payload: match,
-            );
-            bucket[key] = entry;
-            _allCustomSlotTags.add(entry);
-          } else {
-            qryptLog(
-              'TagManager: custom slot tag clash for "$key" in '
-              '"${profile.name}"; keeping first.',
-            );
-          }
+            ),
+          ));
+        }
+        if (clashingKey != null) {
+          qryptLog(
+            'TagManager: custom slot tag clash for "$clashingKey" in '
+            '"${profile.name}"; skipping profile.',
+          );
+          continue;
+        }
+        _customByTag.addAll(stagedDisplayTags);
+        final byLen = _customSlotByNormAndLen.putIfAbsent(norm, () => {});
+        for (final staged in stagedSlotEntries) {
+          final bucket = byLen.putIfAbsent(staged.len, () => {});
+          bucket[staged.key] = staged.entry;
+          _allCustomSlotTags.add(staged.entry);
         }
       } on Object catch (e) {
         qryptLog(

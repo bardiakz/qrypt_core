@@ -232,9 +232,9 @@ class Compression {
         resolveNativeLibBasePath(
           execDir: getExecutableDir(),
           expectedLibs: expectedLibs,
-          includeCurrentDirFallback:
-              kQryptDebugMode ||
-              Platform.environment.containsKey('FLUTTER_TEST'),
+          includeCurrentDirFallback: Platform.environment.containsKey(
+            'FLUTTER_TEST',
+          ),
           currentDir: Directory.current.path,
           isLinuxArm64: Platform.isLinux && Abi.current() == Abi.linuxArm64,
           extraSearchPaths: extraSearchPaths,

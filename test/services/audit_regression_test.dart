@@ -477,5 +477,128 @@ void main() {
         );
       },
     );
+
+    test(
+      'TagManager.updateCustomTags skips colliding v2 and slot profiles atomically',
+      () {
+        final logs = <String>[];
+        final prevSink = qryptLogSink;
+        qryptLogSink = logs.add;
+        addTearDown(() => qryptLogSink = prevSink);
+
+        final map1 = V2MapGenerator.generate(
+          'latin',
+          random: Sha256Random('atomic-v2-base'),
+        );
+        final hashA = TagManager.tagHashFor(
+          CompressionMethod.none,
+          EncryptionMethod.aesGcm,
+          SignMethod.none,
+          ObfuscationMethod.custom,
+        );
+        final usedInA = hashA.split('').toSet();
+        String? unusedDigit1;
+        String? unusedDigit2;
+        String? hashB;
+        for (final sym in V2MapGenerator.symbols) {
+          if (!usedInA.contains(sym)) {
+            if (unusedDigit1 == null) {
+              unusedDigit1 = sym;
+            } else if (unusedDigit2 == null) {
+              unusedDigit2 = sym;
+              break;
+            }
+          }
+        }
+        expect(unusedDigit1, isNotNull);
+        expect(unusedDigit2, isNotNull);
+        for (final comp in CompressionMethod.values) {
+          for (final enc in EncryptionMethod.values) {
+            for (final sign in SignMethod.values) {
+              final h = TagManager.tagHashFor(
+                comp,
+                enc,
+                sign,
+                ObfuscationMethod.custom,
+              );
+              if (h != hashA &&
+                  (h.contains(unusedDigit1!) || h.contains(unusedDigit2!))) {
+                hashB = h;
+                break;
+              }
+            }
+            if (hashB != null) break;
+          }
+          if (hashB != null) break;
+        }
+        expect(hashB, isNotNull);
+
+        // Permute two digits absent from hashA so hashA collides while hashB differs.
+        final map2 = Map<String, String>.from(map1);
+        final tmp = map2[unusedDigit1!]!;
+        map2[unusedDigit1] = map2[unusedDigit2!]!;
+        map2[unusedDigit2] = tmp;
+        expect(ObfuscationService.validateV2Map(map2), isEmpty);
+
+        final p1 = CustomObfuscationProfile(
+          id: 'atomic-v2-1',
+          name: 'First V2',
+          map: map1,
+        );
+        final p2 = CustomObfuscationProfile(
+          id: 'atomic-v2-2',
+          name: 'Colliding V2',
+          map: map2,
+        );
+        final codec1 = ObfuscationService.buildV2Codec(map1);
+        final codec2 = ObfuscationService.buildV2Codec(map2);
+        expect(codec1.encode(hashA), equals(codec2.encode(hashA)));
+        expect(codec1.encode(hashB!), isNot(equals(codec2.encode(hashB))));
+
+        TagManager.updateCustomTags([p1, p2]);
+        expect(
+          logs.any(
+            (m) => m.contains('Colliding V2') && m.contains('skipping profile'),
+          ),
+          isTrue,
+        );
+        expect(
+          TagManager.matchCustomTag(codec1.encode(hashA))?.match.profile.id,
+          equals('atomic-v2-1'),
+        );
+        expect(TagManager.matchCustomTag(codec2.encode(hashB)), isNull);
+
+        // Slot-seed profile collision also skips the second profile atomically.
+        logs.clear();
+        final slot1 = CustomObfuscationProfile.fromStorageJson({
+          'id': 'atomic-slot-1',
+          'kind': 'slot_seed',
+          'name': 'First Slot',
+          'seed': builtInEn2V3Seed.encode(),
+        })!;
+        final slot2 = CustomObfuscationProfile.fromStorageJson({
+          'id': 'atomic-slot-2',
+          'kind': 'slot_seed',
+          'name': 'Colliding Slot',
+          'seed': builtInEn2V3Seed.encode(),
+        })!;
+        TagManager.updateCustomTags([slot1, slot2]);
+        expect(
+          logs.any(
+            (m) =>
+                m.contains('Colliding Slot') && m.contains('skipping profile'),
+          ),
+          isTrue,
+        );
+        final slotTag = ObfuscationService.encodeTagPrefix(
+          ObfuscationMethod.en2v3,
+          hashA,
+        );
+        expect(
+          TagManager.matchCustomTag(slotTag)?.match.profile.id,
+          equals('atomic-slot-1'),
+        );
+      },
+    );
   });
 }

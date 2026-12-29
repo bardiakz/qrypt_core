@@ -35,7 +35,7 @@ String? validateAesKey(String key) {
 
 /// Generates a full-entropy cryptographic AES key for [length] raw bytes:
 /// - 16 bytes (128-bit) -> 24-char Base64 (ends with '==')
-/// - 24 bytes (192-bit) -> 48-char lowercase Hex (avoids 32-char Base64 collision with legacy 32-byte UTF-8 keys)
+/// - 24 bytes (192-bit) -> 48-char lowercase Hex (legacy/decrypt compatibility; prefer 128-bit or 256-bit for new keys because Web Crypto / BoringSSL omit AES-192)
 /// - 32 bytes (256-bit) -> 44-char Base64 (ends with '=')
 String generateRandomAesKey({int length = 32}) {
   if (length != 16 && length != 24 && length != 32) {

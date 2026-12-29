@@ -81,31 +81,34 @@ class OqsLoader {
     String? macOS;
 
     if (Platform.isLinux) {
-      final candidateFiles = [
-        for (final dir in extraSearchPaths) path.join(dir, 'liboqs.so'),
-        path.join(execDir, 'lib', 'liboqs.so'),
-        path.join(execDir, 'liboqs.so'),
-        if (foundRoot != null)
-          path.join(foundRoot, 'linux', 'x86_64', 'liboqs.so'),
-      ];
-      for (final f in candidateFiles) {
-        if (File(f).existsSync()) {
-          linuxX64 = f;
-          break;
+      final abi = Abi.current();
+      if (abi == Abi.linuxX64) {
+        final candidateFiles = [
+          for (final dir in extraSearchPaths) path.join(dir, 'liboqs.so'),
+          path.join(execDir, 'lib', 'liboqs.so'),
+          path.join(execDir, 'liboqs.so'),
+          if (foundRoot != null)
+            path.join(foundRoot, 'linux', 'x86_64', 'liboqs.so'),
+        ];
+        for (final f in candidateFiles) {
+          if (File(f).existsSync()) {
+            linuxX64 = f;
+            break;
+          }
         }
-      }
-
-      final candidateArmFiles = [
-        for (final dir in extraSearchPaths) path.join(dir, 'liboqs.so'),
-        path.join(execDir, 'lib', 'liboqs.so'),
-        path.join(execDir, 'liboqs.so'),
-        if (foundRoot != null)
-          path.join(foundRoot, 'linux', 'aarch64', 'liboqs.so'),
-      ];
-      for (final f in candidateArmFiles) {
-        if (File(f).existsSync()) {
-          linuxArm64 = f;
-          break;
+      } else if (abi == Abi.linuxArm64) {
+        final candidateArmFiles = [
+          for (final dir in extraSearchPaths) path.join(dir, 'liboqs.so'),
+          path.join(execDir, 'lib', 'liboqs.so'),
+          path.join(execDir, 'liboqs.so'),
+          if (foundRoot != null)
+            path.join(foundRoot, 'linux', 'aarch64', 'liboqs.so'),
+        ];
+        for (final f in candidateArmFiles) {
+          if (File(f).existsSync()) {
+            linuxArm64 = f;
+            break;
+          }
         }
       }
     } else if (Platform.isWindows) {

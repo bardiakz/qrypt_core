@@ -98,6 +98,8 @@ QryptCore.initialize(
 - **Use `AES-GCM` for new messages:** `AES-CBC` and `AES-CTR` are unauthenticated modes kept for compatibility; `GZip`, `LZ4`, and `Zstd` codecs may return partial data on truncated streams when not protected by `AES-GCM` or a digital signature.
 - **High-entropy AES keys required:** `parseAesKey` does not run a password KDF (e.g. Argon2id/scrypt). Generate keys with `generateRandomAesKey(...)` or derive them externally before passing raw UTF-8 strings.
 - **Pure-Dart RSA timing characteristics:** RSA operations use `pointycastle` `BigInt` arithmetic (unblinded CRT exponentiation), which is not constant-time. Prefer `ML-KEM`/`ML-DSA` (backed by native `liboqs`) for timing-sensitive environments.
+- **`pointycastle` maintenance status:** Upstream `pointycastle` is no longer actively maintained (no known vulnerabilities affect `qrypt_core`'s current usage). A future migration to a maintained crypto backend (such as `package:webcrypto` / BoringSSL) is planned.
+- **AES-192 legacy compatibility:** `qrypt_core` still supports AES-192 for backward-compatible decryption and key validation, though new encryption should use **AES-128** or **AES-256** (the Web Crypto API and BoringSSL omit AES-192, so consumer apps should treat AES-192 as decrypt-only ahead of migrating off `pointycastle`).
 - **Obfuscation is not encryption:** Word/character/slot codecs provide format transformation only, never confidentiality or integrity. Always pair them with `AES-GCM`, `RSA-OAEP-256`, or `ML-KEM`.
 
 ## License

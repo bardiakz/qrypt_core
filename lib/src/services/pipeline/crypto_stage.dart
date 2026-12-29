@@ -473,6 +473,19 @@ class CryptoStage {
 
           final skLength = qrypt.kemKeyPair!.secretKey.length;
           final ctLength = ciphertextBytes.length;
+          if (ctLength != 768 && ctLength != 1088 && ctLength != 1568) {
+            throw FormatException(
+              'Invalid ML-KEM ciphertext length ($ctLength bytes). '
+              'Expected 768 (ML-KEM-512), 1088 (ML-KEM-768), or 1568 (ML-KEM-1024).',
+            );
+          }
+          if (skLength != 1632 && skLength != 2400 && skLength != 3168) {
+            throw FormatException(
+              'Invalid ML-KEM secret key length ($skLength bytes) for '
+              'key "${qrypt.kemKeyPair!.name}". '
+              'Expected 1632 (ML-KEM-512), 2400 (ML-KEM-768), or 3168 (ML-KEM-1024).',
+            );
+          }
           final isMismatch =
               (ctLength == 768 && skLength != 1632) ||
               (ctLength == 1088 && skLength != 2400) ||
@@ -498,6 +511,9 @@ class CryptoStage {
           qrypt.kemSharedSecret = sharedSecret;
           qrypt.ciphertext = ciphertextBytes;
           qrypt.text = base64.encode(sharedSecret);
+          // Populate deCompressedText with UTF-8 of the Base64 secret so
+          // CompressionStage (locked to CompressionMethod.none for ML-KEM)
+          // passes the secret through cleanly.
           qrypt.deCompressedText = Uint8List.fromList(utf8.encode(qrypt.text));
           return qrypt;
         } catch (e) {

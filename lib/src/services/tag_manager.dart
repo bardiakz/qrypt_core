@@ -762,6 +762,8 @@ class TagManager {
     buckets,
     String text,
   ) {
+    _SlotTagEntry<T>? bestHit;
+    var bestLen = -1;
     for (final normEntry in buckets.entries) {
       final norm = normEntry.key;
       final byLen = normEntry.value;
@@ -773,13 +775,17 @@ class TagManager {
       if (tokens.isEmpty) continue;
 
       for (final len in descLengths) {
-        if (tokens.length < len) continue;
+        if (len <= bestLen || tokens.length < len) continue;
         final key = tokens.sublist(0, len).join(' ');
         final hit = byLen[len]![key];
-        if (hit != null) return hit;
+        if (hit != null) {
+          bestHit = hit;
+          bestLen = len;
+          break;
+        }
       }
     }
-    return null;
+    return bestHit;
   }
 
   static bool _isTagWhitespaceCodeUnit(int codeUnit) {

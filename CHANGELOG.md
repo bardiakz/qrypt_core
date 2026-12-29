@@ -1,3 +1,14 @@
+## 0.5.2
+
+- **Hardening & hygiene:**
+  - Guarded Linux `linuxX64` / `linuxArm64` discovery in `OqsLoader.initialize` with `Abi.current()` so dual-architecture release archives do not assign the wrong library path.
+  - Updated `TagManager._matchInSlotBuckets` to pick the longest token-count match across normalization buckets instead of returning the first iteration hit.
+  - Added explicit `FormatException` guards in `CryptoStage` for invalid ML-KEM ciphertext lengths (`768`/`1088`/`1568`) and secret key lengths (`1632`/`2400`/`3168`) before calling native `liboqs`, and documented why `deCompressedText` is populated with the UTF-8 Base64 shared secret.
+  - Updated `ObfuscationMethod.custom.detailedDescription` to mention both v2 maps and positional slot seeds.
+- **Documentation:**
+  - Documented upstream `pointycastle` maintenance status (no known vulnerabilities affecting `qrypt_core`'s current usage; future migration to `package:webcrypto` / BoringSSL planned) in `README.md`.
+  - Documented AES-192 as legacy/decrypt-only guidance (preferring AES-128 or AES-256 for new encryption) in `README.md` and `generateRandomAesKey`.
+
 ## 0.5.1
 
 - **Hardening & safety:**

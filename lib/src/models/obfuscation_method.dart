@@ -140,7 +140,7 @@ extension ObfuscationMethodDetails on ObfuscationMethod {
       case ObfuscationMethod.none:
         return 'No obfuscation applied';
       case ObfuscationMethod.custom:
-        return 'User-defined custom substitution map';
+        return 'User-defined custom obfuscation profile (v2 map or positional slot seed)';
       case ObfuscationMethod.en1:
         return 'English character-based substitution cipher';
       case ObfuscationMethod.en2:

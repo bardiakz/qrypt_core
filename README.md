@@ -100,6 +100,7 @@ QryptCore.initialize(
 - **Pure-Dart RSA timing characteristics:** RSA operations use `pointycastle` `BigInt` arithmetic (unblinded CRT exponentiation), which is not constant-time. Prefer `ML-KEM`/`ML-DSA` (backed by native `liboqs`) for timing-sensitive environments.
 - **`pointycastle` maintenance status:** Upstream `pointycastle` is no longer actively maintained (no known vulnerabilities affect `qrypt_core`'s current usage). A future migration to a maintained crypto backend (such as `package:webcrypto` / BoringSSL) is planned.
 - **AES-192 legacy compatibility:** `qrypt_core` still supports AES-192 for backward-compatible decryption and key validation, though new encryption should use **AES-128** or **AES-256** (the Web Crypto API and BoringSSL omit AES-192, so consumer apps should treat AES-192 as decrypt-only ahead of migrating off `pointycastle`).
+- **Routing tags are deterministic and unauthenticated:** Routing tags (6 hex chars / 3 bytes, derived from method names with a fixed public namespace key) are convenience hints for auto-decrypt—not a security boundary. Signatures do not currently bind the tag/metadata, and messages sharing the same preset start with the same prefix. Disable tags (`useTag: false`) and use a custom `obfslot:` profile when avoiding repeated prefixes matters.
 - **Obfuscation is not encryption:** Word/character/slot codecs provide format transformation only, never confidentiality or integrity. Always pair them with `AES-GCM`, `RSA-OAEP-256`, or `ML-KEM`.
 
 ## License
